@@ -21,7 +21,7 @@ const today = () => L.localDate();
 
 /* ---------- data access (cached; caches drop when the store changes) ---------- */
 const D = {
-  _st: null, _ex: new Map(), _w: null, _prs: null,
+  _st: null, _ex: new Map(), _w: null, _prs: null, _bests: null,
   settings() { return this._st || (this._st = L.mergeSettings(Store.one('settings'))); },
   saveSettings(patch) { const s = Object.assign({}, this.settings(), patch); Store.setOne('settings', s); this._st = s; return s; },
   ex(id) {
@@ -37,6 +37,8 @@ const D = {
   library() { const c = Store.all('exercises').filter(e => !e.hidden); return c.map(e => this.ex(e.id)).concat(L.EX.map(e => this.ex(e.id))); },
   workouts() { return this._w || (this._w = Store.all('workouts').slice().sort((a, b) => -L.byDate(a, b))); },
   prs() { return this._prs || (this._prs = L.computePRs(this.workouts(), id => this.ex(id))); },
+  /* last and best per exercise, one pass over every workout (the exercise list asks for 140+ at once) */
+  bests() { return this._bests || (this._bests = L.exerciseBests(this.workouts(), id => this.ex(id))); },
   session() { return Store.one('session', null); },
   saveSession(s) { Store.setOne('session', s); },
   meta() { return Store.one('meta', {}) || {}; },
@@ -54,8 +56,8 @@ const D = {
 };
 Store.onChange(what => {
   if (what === 'settings' || what === 'all' || what === 'external') D._st = null;
-  if (['exercises', 'exprefs', 'all', 'external'].includes(what)) { D._ex.clear(); D._prs = null; }
-  if (['workouts', 'all', 'external'].includes(what)) { D._w = null; D._prs = null; }
+  if (['exercises', 'exprefs', 'all', 'external'].includes(what)) { D._ex.clear(); D._prs = null; D._bests = null; }
+  if (['workouts', 'all', 'external'].includes(what)) { D._w = null; D._prs = null; D._bests = null; }
   if (what && what.error) toast('Could not save on this phone. Storage may be full: export a backup now.', {ms: 8000});
 });
 
@@ -268,49 +270,56 @@ function barSVG(total, bar, shape = 'olympic') {
   }
   return s + '</svg>';
 }
-function stackSVG(kg, step, n = 20, off = step) {
-  const W = 346, H = 220, ph = Math.min(8.4, 168 / n), top = 22, x0 = 128, w = 90, pin = Math.max(1, Math.min(n, Math.round((kg - off) / step) + 1)), lift = -10, gap = Math.min(1.4, ph * .17);
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight stack, pin in plate ${pin}, ${fmt(kg)} kg"><rect x="${x0 - 14}" y="6" width="4" height="${H - 12}" rx="2" fill="var(--frame)"/><rect x="${x0 + w + 10}" y="6" width="4" height="${H - 12}" rx="2" fill="var(--frame)"/>`;
-  s += `<rect x="${x0 + w / 2 - 2}" y="0" width="4" height="${top + lift}" fill="var(--chrome2)"/><rect x="${x0 + w / 2 - 4}" y="${top + lift - 6}" width="8" height="${pin * (ph + gap) + 6}" rx="2" fill="var(--chrome2)" opacity=".8"/>`;
-  const every = n > 24 ? 5 : 2;
-  for (let i = 0; i < n; i++) {
-    const on = i < pin, y = top + i * (ph + gap) + (on ? lift : 0);
-    s += `<rect x="${x0}" y="${y}" width="${w}" height="${ph}" rx="2" fill="${on ? 'var(--stack-on)' : 'var(--stack)'}" opacity="${on ? 1 : .55}"/><rect x="${x0 + 2}" y="${y + 1}" width="${w - 4}" height="1.4" rx=".7" fill="#fff" opacity=".12"/>`;
-    if ((i + 1) % every === 0) s += `<text x="${x0 + w + 22}" y="${y + ph - 1}" font-family="Manrope" font-weight="800" font-size="8.5" fill="var(--soft)">${fmt(off + i * step)}</text>`;
+/* the weight stack (owner, 2026-11-22, option B): a window of about 10 plates around the pin, each labelled with what the pin
+   there lifts, "last" / "best" beside their plates, and a thin bar beside it for the whole stack (drag along it to go far).
+   Plate i (1 = top) lifts i x plate; the fine tune under the stack adds the rest in small steps ("pin 7 +0.75"). */
+const STACK = {W: 346, H: 220, top: 12, area: 204, x0: 132, w: 88, win: 10};
+const stackWin = (pin, n) => { const k = Math.min(n, STACK.win); return Math.max(1, Math.min(n - k + 1, pin - Math.floor(k / 2) + 1)); };
+function stackSVG(pin, plate, n, ws, extra = 0, marks = {}) {
+  const {W, H, top, area, x0, w} = STACK, k = Math.min(n, STACK.win), pitch = area / k, ph = pitch * .72, yOf = i => top + (i - ws) * pitch;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight stack, pin in plate ${pin}, ${fmt(pin * plate + extra)} kg"><rect x="${x0 - 12}" y="2" width="4" height="${H - 4}" rx="2" fill="var(--frame)"/><rect x="${x0 + w + 8}" y="2" width="4" height="${H - 4}" rx="2" fill="var(--frame)"/>`;
+  const py = pin >= ws && pin < ws + k ? yOf(pin) + ph / 2 : pin < ws ? 0 : H;
+  s += `<rect x="${x0 + w / 2 - 3}" y="0" width="6" height="${Math.max(0, py)}" rx="2" fill="var(--chrome2)" opacity=".8"/>`;
+  for (let i = ws; i < ws + k; i++) {
+    const on = i <= pin, y = yOf(i), m = marks[i];
+    s += `<rect data-p="${i}" x="${x0}" y="${y}" width="${w}" height="${ph}" rx="3" fill="${on ? 'var(--stack-on)' : 'var(--stack)'}" opacity="${on ? 1 : .55}"/><rect x="${x0 + 3}" y="${y + 1.5}" width="${w - 6}" height="2" rx="1" fill="#fff" opacity=".12"/>`;
+    s += `<text x="${x0 + w + 20}" y="${y + ph * .78}" font-family="Manrope" font-weight="800" font-size="12" fill="${i === pin ? 'var(--ink)' : 'var(--soft)'}">${fmt(i * plate)}</text>`;
+    if (m) s += `<text x="${x0 + w + 58}" y="${y + ph * .78}" font-family="Manrope" font-weight="800" font-size="11" fill="var(--accent)">${m}</text>`;
   }
-  const py = top + (pin - 1) * (ph + gap) + lift + ph / 2;
-  s += `<rect x="${x0 - 44}" y="${py - 2}" width="${44 + w / 2}" height="4" rx="2" fill="var(--chrome2)"/><circle cx="${x0 - 46}" cy="${py}" r="9" fill="#d7263d"/><text x="${x0 - 62}" y="${py + 4}" text-anchor="end" font-family="Manrope" font-weight="800" font-size="11" fill="var(--ink)">pin ${pin}</text>`;
+  if (pin >= ws && pin < ws + k) s += `<rect x="${x0 - 34}" y="${py - 2}" width="${34 + w / 2}" height="4" rx="2" fill="var(--chrome2)"/><circle cx="${x0 - 34}" cy="${py}" r="9" fill="#d7263d"/><text x="${x0 - 50}" y="${py + 4}" text-anchor="end" font-family="Manrope" font-weight="800" font-size="12" fill="var(--ink)">pin ${pin}${extra ? ' +' + fmt(extra) : ''}</text>`;
   return s + '</svg>';
 }
-/* the cable / machine weight stack as its own selector: tap a plate or drag the pin up and down the stack,
-   like pulling the pin on the real machine (dumbbells keep their rack strip). Plate p carries off + (p - 1) * step kg. */
-const STACK_GEO = {top: 22, area: 168};
 /* units shown on screen: weights are stored in the owner's unit, so only big totals and distances need help */
 const wUnit = () => L.unitOf(D.settings());
 const bigW = v => wUnit() === 'lb' ? (v >= 1000 ? `${fmt(+(v / 1000).toFixed(1))}<small> k lb</small>` : `${Math.round(v)}<small> kg</small>`) : (v >= 1000 ? `${fmt(+(v / 1000).toFixed(1))}<small> t</small>` : `${Math.round(v)}<small> kg</small>`);
 const bigUnit = () => wUnit() === 'lb' ? 'k lb' : 't';
 const dUnit = () => L.distUnit(D.settings());
 const distTxt = m => `${fmt(+L.distOut(m, D.settings()).toFixed(2))} ${dUnit()}`;
-function stackPicker(key, kg, step, off, n, forId) {
-  const pin = Math.max(1, Math.min(n, Math.round(((+kg || 0) - off) / step) + 1)), last = off + (n - 1) * step;
-  return `<div class="stackpick" data-stackpick="${key}" data-for="${esc(forId)}" data-step="${step}" data-off="${off}" data-n="${n}" data-kg="${kg}" role="slider" tabindex="0" aria-label="Stack weight" aria-valuemin="${off}" aria-valuemax="${last}" aria-valuenow="${kg}" aria-valuetext="pin ${pin}, ${fmt(kg)} kg">${stackSVG(off + (pin - 1) * step, step, n, off)}</div>`;
+function stackPicker(key, kg, plate, n, forId, marks = {}) {
+  const pin = Math.max(1, Math.min(n, Math.floor((+kg || 0) / plate + 1e-6))), extra = +((+kg || 0) - pin * plate).toFixed(2), ws = stackWin(pin, n), k = Math.min(n, STACK.win);
+  const rail = n > k ? `<div class="srail" data-rail aria-hidden="true"><i style="top:${(ws - 1) / n * 100}%;height:${k / n * 100}%"></i></div>` : '';
+  return `<div class="stackpick" data-stackpick="${key}" data-for="${esc(forId)}" data-plate="${plate}" data-n="${n}" data-kg="${kg}" data-marks="${esc(JSON.stringify(marks))}" role="slider" tabindex="0" aria-label="Stack weight" aria-valuemin="${plate}" aria-valuemax="${fmt(n * plate)}" aria-valuenow="${kg}" aria-valuetext="pin ${pin}, ${fmt(kg)} kg"><div class="stksvg">${stackSVG(pin, plate, n, ws, extra > 0 ? extra : 0, marks)}</div>${rail}</div>`;
 }
 function bindStackPicks(root) {
   $$('[data-stackpick]', root).forEach(el => {
-    const key = el.dataset.stackpick, step = +el.dataset.step, off = +el.dataset.off, n = +el.dataset.n, init = +el.dataset.kg;
-    let cur = init, drag = false;
-    const kgOf = p => +(off + (Math.max(1, Math.min(n, p)) - 1) * step).toFixed(2);
-    const pinOf = v => Math.round((v - off) / step) + 1;
-    const show = v => { if (v === cur) return; cur = v; el.innerHTML = stackSVG(v, step, n, off); el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', `pin ${pinOf(v)}, ${fmt(v)} kg`); vib(4); STRIP[key] && STRIP[key].live && STRIP[key].live(v, el); };
+    const key = el.dataset.stackpick, plate = +el.dataset.plate, n = +el.dataset.n, init = +el.dataset.kg, k = Math.min(n, STACK.win);
+    let marks = {}; try { marks = JSON.parse(el.dataset.marks || '{}'); } catch (e) {}
+    let cur = init, mode = null, ws0 = 1;
+    const pinOf = v => Math.max(1, Math.min(n, Math.floor(v / plate + 1e-6))), kgOf = p => +(Math.max(1, Math.min(n, p)) * plate).toFixed(2);
+    const draw = (v, ws) => { const p = pinOf(v), ex = +(v - p * plate).toFixed(2); el.querySelector('.stksvg').innerHTML = stackSVG(p, plate, n, ws, ex > 0 ? ex : 0, marks); const t = el.querySelector('.srail i'); if (t) t.style.top = (ws - 1) / n * 100 + '%'; };
+    const show = (v, ws) => { if (v === cur) return; cur = v; draw(v, ws == null ? stackWin(pinOf(v), n) : ws); el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', `pin ${pinOf(v)}, ${fmt(v)} kg`); vib(4); STRIP[key] && STRIP[key].live && STRIP[key].live(v, el); };
     const done = () => { if (cur !== init && el.isConnected && STRIP[key]) STRIP[key].set(cur, el); };
-    /* which plate is under the finger: the drawing is 220 units tall, plates start at STACK_GEO.top */
-    const at = ev => { const svg = el.querySelector('svg'), r = svg.getBoundingClientRect(), y = (ev.clientY - r.top) / r.height * 220; const ph = Math.min(8.4, STACK_GEO.area / n), pitch = ph + Math.min(1.4, ph * .17); /* plates above the pin are drawn lifted by 10 */ const lifted = Math.floor((y - STACK_GEO.top + 10) / pitch) + 1; return kgOf(lifted <= pinOf(cur) ? lifted : Math.floor((y - STACK_GEO.top) / pitch) + 1); };
-    el.addEventListener('pointerdown', ev => { if (ev.button > 0) return; drag = true; try { el.setPointerCapture(ev.pointerId); } catch (e) {} show(at(ev)); });
-    el.addEventListener('pointermove', ev => { if (drag) show(at(ev)); });
-    const up = () => { if (!drag) return; drag = false; done(); };
+    /* on the stack: the plate under the finger, in the window that was showing when the finger went down (it does not slide away mid-drag) */
+    const atStack = ev => { const r = el.querySelector('.stksvg svg').getBoundingClientRect(), y = (ev.clientY - r.top) / r.height * STACK.H; return kgOf(Math.max(ws0, Math.min(ws0 + k - 1, ws0 + Math.floor((y - STACK.top) / (STACK.area / k))))); };
+    /* on the bar: the whole stack, top to bottom */
+    const atRail = ev => { const r = el.querySelector('[data-rail]').getBoundingClientRect(); return kgOf(Math.round(Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)) * (n - 1)) + 1); };
+    const at = ev => mode === 'rail' ? atRail(ev) : atStack(ev);
+    el.addEventListener('pointerdown', ev => { if (ev.button > 0) return; mode = ev.target.closest('[data-rail]') ? 'rail' : 'stack'; ws0 = stackWin(pinOf(cur), n); try { el.setPointerCapture(ev.pointerId); } catch (e) {} show(at(ev), mode === 'stack' ? ws0 : null); });
+    el.addEventListener('pointermove', ev => { if (mode) show(at(ev), mode === 'stack' ? ws0 : null); });
+    const up = () => { if (!mode) return; mode = null; draw(cur, stackWin(pinOf(cur), n)); done(); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('keydown', ev => {
-      const p = pinOf(cur), to = {ArrowUp: p - 1, ArrowLeft: p - 1, ArrowDown: p + 1, ArrowRight: p + 1, Home: 1, End: n}[ev.key];
+      const p = pinOf(cur), to = {ArrowUp: p - 1, ArrowLeft: p - 1, ArrowDown: p + 1, ArrowRight: p + 1, PageUp: p - 5, PageDown: p + 5, Home: 1, End: n}[ev.key];
       if (to == null) return; ev.preventDefault(); show(kgOf(to)); clearTimeout(el._t); el._t = setTimeout(done, 400);
     });
   });

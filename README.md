@@ -45,7 +45,7 @@ Works offline, installs on your phone and keeps your data on your device. In Eng
 - A **rest timer** that starts by itself, and a full-screen **alarm** when rest is over: slide to lift, or snooze 30 seconds
 
 **Progress**
-- Personal records flagged as you lift
+- Personal records flagged as you lift, and your **last and best** set for each exercise on the log screen, the exercise list, the workout overview and each workout's page
 - Charts per exercise for max weight, volume, estimated 1RM and reps, and a best-reps-per-weight table
 - Weekly sets per muscle against target ranges, push/pull and upper/lower balance, streaks
 - 12-week trends, a tappable training calendar, a 1RM calculator and weekly bodyweight weigh-ins
@@ -135,11 +135,12 @@ This is where you spend the workout. Top to bottom:
 
 - **Workout name and time** (tap for the [overview](#5-during-the-workout)). **Set 2 / 4** shows where you are.
 - **Exercise name** (tap for [exercise options](#5-during-the-workout)) and the equipment chip.
-- **The big weight.** Tap it to type any weight. Under it, **last 87.5 × 6** (tap to see the last three sessions) and a hint: **same as last time**, or **Try 90 kg +1 step** when you beat your reps last time (tap it to use it).
+- **The big weight.** Tap it to type any weight. Under it, two tiles: **Last** (your top set last session) and **Best** (your heaviest set ever, with its reps and date; tap either to see the last three sessions). Then the reps to beat at the weight on screen, **At 87.5 kg: last 6, best 7 reps**, which follows the weight as you drag, swipe or tap − / +. **Try 90 kg +1 step** shows when you beat your reps last time (tap it to use it).
 - **The picture** shows how to load it: plates per side on the bar, the pin on a weight stack, the dumbbell, the band.
-- **Weight and Reps steppers**: tap − / + (hold to repeat). Dumbbells and kettlebells also have a swipe strip of your rack; cable and stack machines let you tap a plate on the stack or drag the pin, like the real machine.
+- **Weight and Reps steppers**: tap − / + (hold to repeat). Dumbbells and kettlebells also have a swipe strip of your rack.
+- **Cable and stack machines**: the real stack, about ten plates round the pin, every plate labelled, with **last** and **best** beside their plates. Tap a plate or drag the pin; drag along the thin bar beside it to jump anywhere on the whole stack (up to 200 kg / 440 lb, change it in Equipment). **Fine tune − / +** under the stack adds 0.25 kg (0.5 lb) a tap, shown on the pin as **pin 7 +0.75**.
 - **Set type**: Warm-up, Working, Drop, Failure.
-- **Log set: 87.5 × 6** saves the set, buzzes, and starts the rest timer. An **Undo** shows for a few seconds.
+- **Log set: 87.5 × 6** saves the set, buzzes, and starts the rest timer. An **Undo** shows for a few seconds. It always stays above the tab bar.
 - **Set tiles** along the bottom: done sets are solid, the current one is outlined, planned ones are dashed. Tap a tile to go to it or edit it; **press and hold** a planned set to remove it; **+** adds a set any time. Warm-ups get their own row above.
 
 **Swipe left or right** on the screen to move to the next or previous exercise.
@@ -152,7 +153,7 @@ Each log type shows what it needs:
 |---|---|---|
 | Barbell | weight, reps | Plates per side are worked out from your bar and plate set |
 | Rack | weight, reps | Dumbbells (each hand), kettlebells or a single plate; swipe your rack's real weights |
-| Machine | weight, reps | Cable and weight-stack machines: tap a plate on the stack or drag the pin. Plate-loaded: sled + plates |
+| Machine | weight, reps | Cable and weight-stack machines: tap a plate or drag the pin, the bar beside it for the whole stack, fine tune in 0.25 kg. Plate-loaded: sled + plates |
 | Bodyweight | reps, and added or assisted kg | Plain, + weight (belt or vest) or assisted (band or machine) |
 | Band | band, reps | Pick the band colour; one side at a time logs left and right |
 | Timed | seconds | **Start hold** counts up; stop to log, or type the time |
@@ -305,7 +306,7 @@ Open with the gear on Home.
 |---|---|---|
 | Log screen | Swipe left / right | Next / previous exercise |
 | Log screen | Tap the big weight | Type any weight |
-| Log screen | Tap **last …** | The last three sessions of this exercise |
+| Log screen | Tap **Last** or **Best** | The last three sessions of this exercise |
 | Steppers | Press and hold − / + | Repeats quickly |
 | Set tiles | Tap / press and hold / **+** | Go to or edit / remove a planned set / add a set |
 | Rest over | Slide, press and hold, or Enter | Back to lifting |

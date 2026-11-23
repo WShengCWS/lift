@@ -151,6 +151,14 @@ td.r,th.r{text-align:right}
 .bigw em{font-size:36px;font-style:normal;color:var(--soft)}
 .bigw.mid{font-size:88px}
 .subw{text-align:center;font-size:13px;font-weight:700;color:var(--soft);margin-top:4px}
+/* last and best tiles under the big weight, and the reps to beat at the weight on screen (owner, 2026-11-22) */
+.refs{display:flex;gap:8px;margin-top:6px}
+.refs button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;text-align:center;padding:5px 6px 4px;border-radius:16px;background:var(--glass-hi)}
+.refs small{display:block;font-size:11px;font-weight:800;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.refs b{display:block;font-family:var(--font-display);font-weight:400;font-size:22px;line-height:1.1;white-space:nowrap}
+.atw{text-align:center;font-size:14px;font-weight:800;margin-top:5px}
+.vis.stk{padding-top:4px}
+.repsc.tight{padding:5px 10px 5px 16px;grid-template-columns:1fr 44px 72px 44px}.repsc.tight b{font-size:44px}.repsc.tight button{width:44px;height:44px}
 .delta{display:flex;justify-content:center;margin-top:6px}.delta span{background:var(--ok);color:var(--on-ok);font-weight:800;font-size:12px;padding:5px 10px;border-radius:12px}
 html[data-theme=dark] .delta span{color:var(--on-ok)}
 .delta span.n{background:var(--glass-hi)!important;color:var(--ink)!important}
@@ -343,4 +351,13 @@ html[data-theme=dark] .delta span{color:var(--on-ok)}
 /* Chinese: the display serif has no CJK, so headings fall back to a song face; keep tracking neutral */
 .lang-zh .pt,.lang-zh .ptl,.lang-zh .wwords>div,.lang-zh .fin h3,.lang-zh .alarm-h,.lang-zh .focus h4,.lang-zh .emptyc .et{letter-spacing:0}
 #view.logv{touch-action:pan-y pinch-zoom}
-.stackpick{touch-action:none;cursor:ns-resize;border-radius:16px;-webkit-user-select:none;user-select:none}.stackpick svg{display:block;width:100%;height:200px}
+/* the main button never hides under the tab bar: it rides just above it until its own place scrolls into view */
+#view.logv .bigw:not(.mid){font-size:94px;margin-top:4px}
+#view.logv .logb{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 88px);z-index:5}
+.stackpick{touch-action:none;cursor:ns-resize;border-radius:16px;-webkit-user-select:none;user-select:none;display:flex;gap:6px;align-items:stretch}.stackpick .stksvg{flex:1;min-width:0}.stackpick svg{display:block;width:100%;height:158px}
+/* the whole stack as a thin bar: the box is the part drawn beside it; drag along it to jump far */
+.srail{flex:0 0 30px;position:relative;cursor:ns-resize}.srail::before{content:"";position:absolute;left:12px;width:6px;top:4px;bottom:4px;border-radius:3px;background:var(--glass-hi)}
+.srail i{position:absolute;left:7px;width:16px;min-height:14px;border-radius:6px;box-sizing:border-box;border:2px solid var(--ink)}
+.finet{display:flex;align-items:center;justify-content:space-between;margin-top:4px;padding:4px 4px 0 10px;border-top:1px solid var(--edge)}
+.finet>span{font-size:13px;font-weight:800;color:var(--soft)}.finet .pm{display:flex;align-items:center;gap:8px}
+.finet b{min-width:76px;text-align:center;font-size:15px;font-weight:800}

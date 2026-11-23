@@ -15,8 +15,8 @@ const KB_COLORS = {4:'#c3c8d1',6:'#f4a7c6',8:'#f06fa8',10:'#f4a7c6',12:'#1e5bd8'
 const LB = 0.45359237;
 const LB_PLATE_COLORS = {55:'#d7263d',45:'#1e5bd8',35:'#f2c230',25:'#2a9d5c',15:'#c3c8d1',10:'#f4f3ef',5:'#d7263d',2.5:'#2a9d5c',1.25:'#c3c8d1',0.5:'#f4f3ef'};
 const UNITS = {
-  kg: {plates: ALL_PLATES, colors: PLATE_COLORS, micro: 1, rack: [1.25, 2.5, 5, 10, 15, 20, 25], bwRange: [40, 140, .5], added: 60, inferSteps: [5, 2.5, 1.25, 1], calc: [100, 2.5]},
-  lb: {plates: [55, 45, 35, 25, 15, 10, 5, 2.5, 1.25, 0.5], colors: LB_PLATE_COLORS, micro: 2.5, rack: [2.5, 5, 10, 25, 35, 45], bwRange: [90, 310, 1], added: 130, inferSteps: [10, 5, 2.5, 1.25, 1], calc: [225, 5]},
+  kg: {plates: ALL_PLATES, colors: PLATE_COLORS, micro: 1, rack: [1.25, 2.5, 5, 10, 15, 20, 25], bwRange: [40, 140, .5], added: 60, inferSteps: [5, 2.5, 1.25, 1], calc: [100, 2.5], stackTop: 200, stackFine: 0.25, stackSteps: [1, 2.5, 5, 10], fineSteps: [0.25, 0.5, 1, 1.25, 2.5]},
+  lb: {plates: [55, 45, 35, 25, 15, 10, 5, 2.5, 1.25, 0.5], colors: LB_PLATE_COLORS, micro: 2.5, rack: [2.5, 5, 10, 25, 35, 45], bwRange: [90, 310, 1], added: 130, inferSteps: [10, 5, 2.5, 1.25, 1], calc: [225, 5], stackTop: 440, stackFine: 0.5, stackSteps: [2.5, 5, 10, 15, 20], fineSteps: [0.5, 1, 1.25, 2.5, 5]},
 };
 const unitOf = st => (st && st.unit === 'lb') ? 'lb' : 'kg';
 const U = st => UNITS[unitOf(st)];
@@ -47,7 +47,7 @@ function defaultSettings(unit = 'kg') {
     machines: [
       {id:'legpress', name:'Leg press', kind:'plates', sled:50, step:5},
       {id:'hack', name:'Hack squat', kind:'plates', sled:40, step:5},
-      {id:'stack', name:'Weight stacks', kind:'stack', plates:20, step:5},
+      {id:'stack', name:'Weight stacks', kind:'stack', top:200, step:5, fine:0.25},
       {id:'assist', name:'Assisted pull-up', kind:'assist', min:5, max:70, step:5},
     ],
     bands: [
@@ -80,7 +80,7 @@ function LB_DEFAULTS() {
     machines: [
       {id:'legpress', name:'Leg press', kind:'plates', sled:110, step:10},
       {id:'hack', name:'Hack squat', kind:'plates', sled:90, step:10},
-      {id:'stack', name:'Weight stacks', kind:'stack', plates:20, step:10},
+      {id:'stack', name:'Weight stacks', kind:'stack', top:440, step:10, fine:0.5},
       {id:'assist', name:'Assisted pull-up', kind:'assist', min:10, max:150, step:10},
     ],
     bands: [
@@ -98,7 +98,16 @@ function mergeSettings(saved) {
   for (const k of ['steps', 'plates', 'ranges']) out[k] = Object.assign({}, d[k], saved[k] || {});
   for (const k of ['bars', 'machines', 'bands', 'kettlebells']) if (!Array.isArray(saved[k])) out[k] = d[k];
   out.unit = unitOf(saved); out.dist = saved.dist === 'mi' ? 'mi' : 'km';
+  out.machines = out.machines.map(m => m.kind === 'stack' ? stackSpec(m, out) : m);
   return out;
+}
+/* a weight stack: top (heaviest weight), step (one plate) and fine (the add-on step under the stack). Stacks saved before
+   2.12 had a plate count instead of a top: the untouched default (20 plates) becomes 200 kg / 440 lb, any other count is kept */
+function stackSpec(m, st) {
+  const u = UNITS[unitOf(st)], step = +m.step || (u === UNITS.lb ? 10 : 5);
+  const wasDefault = m.top == null && m.id === 'stack' && (m.plates == null || m.plates === 20);
+  const top = m.top != null ? +m.top : wasDefault ? u.stackTop : (+m.plates || 20) * step;
+  const o = Object.assign({}, m, {step, top: Math.max(step, top), fine: +m.fine || u.stackFine}); delete o.plates; return o;
 }
 
 /* ---------- numbers and dates ---------- */
@@ -179,7 +188,7 @@ function machineFor(e, st) {
     const n = e.name.toLowerCase();
     return st.machines.find(m => m.kind === 'plates' && (n.includes(m.name.toLowerCase()) || m.name.toLowerCase().includes(n))) || {id:'', name:'Plate-loaded machine', kind:'plates', sled:0, step:st.steps.machine};
   }
-  return st.machines.find(m => m.kind === 'stack') || {id:'', name:'Weight stack', kind:'stack', plates:20, step:st.steps.stack};
+  return st.machines.find(m => m.kind === 'stack') || stackSpec({id:'', name:'Weight stack', kind:'stack', step:st.steps.stack}, st);
 }
 function stepFor(e, st) {
   if (!e) return 2.5;
@@ -191,6 +200,8 @@ function stepFor(e, st) {
     default: return 1;
   }
 }
+/* the stack an exercise uses: its plate (the exercise's own step, else the machine's), the heaviest weight, the fine add-on step */
+function stackFor(e, st) { const m = stackSpec(machineFor(e, st) || {kind: 'stack'}, st); return {plate: stepFor(e, st), top: m.top, fine: m.fine}; }
 function minFor(e, st) {
   if (e.logType === 'barbell') return barFor(e, st);
   if (e.logType === 'machine') { const m = machineFor(e, st); return m.kind === 'plates' ? (m.sled || 0) : stepFor(e, st); }
@@ -203,7 +214,7 @@ function snapWeight(e, st, kg) {
   const step = stepFor(e, st), min = minFor(e, st);
   if (e.logType === 'rack' && e.variant === 'kettlebell') { const ks = st.kettlebells.slice().sort((a, b) => a - b); return ks.reduce((b, k) => Math.abs(k - kg) < Math.abs(b - kg) ? k : b, ks[0] || kg); }
   if (e.logType === 'rack' && e.variant === 'dumbbell') return Math.min(st.dbMax, Math.max(st.dbMin, +(st.dbMin + roundTo(kg - st.dbMin, step)).toFixed(2)));
-  if (e.logType === 'machine' && machineFor(e, st).kind !== 'plates') return Math.max(step, +(+kg).toFixed(2)); /* stacks: keep add-on offsets like 6.25 */
+  if (e.logType === 'machine' && machineFor(e, st).kind !== 'plates') return Math.min(stackFor(e, st).top, Math.max(step, +(+kg).toFixed(2))); /* stacks: keep add-ons like 6.25 */
   return Math.max(min, +(min + roundTo(kg - min, step)).toFixed(2));
 }
 
@@ -285,6 +296,33 @@ function computePRs(workouts, exOf) {
   return tags;
 }
 const PR_LABEL = {weight: 'heaviest weight', reps: 'most reps at this weight', volume: 'best single-set volume', time: 'longest hold'};
+
+/* ---------- last and best per exercise (owner, 2026-11-22: "best" = the heaviest real set, its reps break a tie) ---------- */
+/* is set a better than set b? Weights are in the owner's unit, so no conversion. Bodyweight: added weight (assisted is negative);
+   timed: longest hold; band: most reps; carries: heaviest, then furthest */
+function betterSet(a, b, e) {
+  if (!b) return true;
+  const pair = s => e.logType === 'timed' ? [+s.sec || 0, +s.add || 0] : e.logType === 'band' ? [setReps(s, e), 0]
+    : e.logType === 'bodyweight' ? [s.mode === 'plain' ? 0 : +s.add || 0, setReps(s, e)] : [+s.kg || 0, e.distance ? +s.m || 0 : setReps(s, e)];
+  const [a1, a2] = pair(a), [b1, b2] = pair(b);
+  return a1 > b1 || (a1 === b1 && a2 > b2);
+}
+const topSet = (sets, e) => sets.reduce((t, s) => betterSet(s, t, e) ? s : t, null);
+/* one pass over every workout: per exercise the last session's top set and sets, the best set ever (the first time it was done),
+   and the best reps at each weight (barbell, rack, machine) for "At 35 kg: last 12, best 14 reps". Cardio is left out. */
+function exerciseBests(workouts, exOf) {
+  const out = {};
+  for (const w of workouts.slice().sort(byDate)) for (const it of w.items || []) {
+    const e = exOf(it.exId); if (!e || e.logType === 'cardio') continue;
+    const real = (it.sets || []).filter(isReal); if (!real.length) continue;
+    const b = out[it.exId] || (out[it.exId] = {best: null, bestDate: null, repsAt: {}, last: null, lastDate: null, lastSets: []});
+    const top = topSet(real, e);
+    if (betterSet(top, b.best, e)) { b.best = top; b.bestDate = w.date; }
+    if (['barbell', 'rack', 'machine'].includes(e.logType) && !e.distance) for (const s of real) { const k = fmt(+s.kg || 0), r = setReps(s, e); if (!b.repsAt[k] || r > b.repsAt[k].reps) b.repsAt[k] = {reps: r, date: w.date}; }
+    b.last = top; b.lastSets = real; b.lastDate = w.date; /* oldest first, so the newest workout ends up as last */
+  }
+  return out;
+}
 
 /* ---------- weekly numbers ---------- */
 function workoutSummary(w, exOf) {
@@ -600,7 +638,7 @@ function convertUnits(d, from, to) {
     ns.bars = (st.bars || []).map(b => { const a = A.bars.find(x => x.id === b.id), bb = B.bars.find(x => x.id === b.id); return Object.assign({}, b, {kg: a && bb && a.kg === b.kg ? bb.kg : near(b.kg, big)}); });
     ns.dbMin = st.dbMin === A.dbMin ? B.dbMin : near(st.dbMin, small * 2); ns.dbMax = st.dbMax === A.dbMax ? B.dbMax : near(st.dbMax, big);
     ns.kettlebells = same(st.kettlebells, A.kettlebells) ? B.kettlebells : (st.kettlebells || []).map(k => Math.round(k * f));
-    ns.machines = (st.machines || []).map(m => { const a = A.machines.find(x => x.id === m.id), b = B.machines.find(x => x.id === m.id), keep = a && b && same(m, a); if (keep) return b; const o = Object.assign({}, m); for (const k of ['sled', 'min', 'max']) if (o[k] != null) o[k] = near(o[k], big); if (o.step) o.step = near(o.step, small * 2); return o; });
+    ns.machines = (st.machines || []).map(m => { const a = A.machines.find(x => x.id === m.id), b = B.machines.find(x => x.id === m.id), keep = a && b && same(m, a); if (keep) return b; const o = Object.assign({}, m); for (const k of ['sled', 'min', 'max']) if (o[k] != null) o[k] = near(o[k], big); if (o.step) o.step = near(o.step, small * 2); if (o.kind === 'stack') { const sp = stackSpec(m, st); o.top = near(sp.top, o.step || big); o.fine = near(sp.fine, to === 'lb' ? 0.5 : 0.25); delete o.plates; } return o; });
     ns.bands = (st.bands || []).map(b => { const a = A.bands.find(x => x.id === b.id), bb = B.bands.find(x => x.id === b.id); return Object.assign({}, b, {kg: a && bb && a.kg === b.kg ? bb.kg : near(b.kg, to === 'lb' ? 5 : 1)}); });
     out.settings = ns;
   }
@@ -609,8 +647,8 @@ function convertUnits(d, from, to) {
 
 const api = {parseGarmin, garminWorkouts, csvRows, EX, CARDIO, PLATE_COLORS, ALL_PLATES, LB, MI, UNITS, unitOf, U, plateColor, plateLike, convertUnits, distUnit, distOut, distIn, speedUnit, KB_COLORS, MUSCLES, RANGES, TYPE_LABEL, VARIANT_LABEL, PR_LABEL,
   defaultSettings, mergeSettings, fmt, fmtThousands, mmss, localDate, parseDate, addDays, daysBetween, weekStartOf, isoWeek, roundTo, byDate,
-  pairDefault, defaultRest, resolveExercise, inferStep, plateSet, splitPlates, barFor, machineFor, stepFor, minFor, dumbbellRange, snapWeight,
-  isReal, hasData, setReps, setTotalReps, setWeight, setVolume, e1rm, warmups, dropWeight, computePRs, workoutSummary, muscleSets, weekWorkouts,
+  pairDefault, defaultRest, resolveExercise, inferStep, plateSet, splitPlates, barFor, machineFor, stepFor, stackSpec, stackFor, minFor, dumbbellRange, snapWeight,
+  isReal, hasData, setReps, setTotalReps, setWeight, setVolume, e1rm, warmups, dropWeight, computePRs, betterSet, topSet, exerciseBests, workoutSummary, muscleSets, weekWorkouts,
   suggestion, cardioFields, cardioDerived, normName, matchOldName, oldToType, planOldImport, convertOldImport, fitEquipment, starterTemplates, OLD_DEFAULTS};
 root.L = api;
 if (typeof module !== 'undefined') module.exports = api;

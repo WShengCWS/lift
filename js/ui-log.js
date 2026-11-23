@@ -128,7 +128,32 @@ function supersetCard(s, it) {
   return show.length === 2 ? `<div class="card ssc">${half(show[0])}<span class="sslink" aria-hidden="true">${ic('link', 'sm')}</span>${half(show[1])}</div>` : `<div class="card ssc n3">${show.map(half).join('')}</div>`;
 }
 function lastTop(e) { const l = D.lastOf(e.id); if (!l) return null; const w = l.sets.filter(x => x.type !== 'warmup'); return w.length ? w : null; }
-function lastText(e) { const w = lastTop(e); if (!w) return 'first time'; const top = w.reduce((a, b) => (+b.kg || 0) > (+a.kg || 0) ? b : a, w[0]); return 'last ' + setShort(top, e); }
+function lastText(e) { const b = D.bests()[e.id]; return b ? 'last ' + setShort(b.last, e) : 'first time'; }
+/* last and best: saved workouts plus what is already logged in this session, so a PR today shows at once */
+function bestsFor(s, e) {
+  const b = D.bests()[e.id] || null, t = s ? L.exerciseBests([sessionAsWorkout(s)], id => D.ex(id))[e.id] : null;
+  if (!t) return b;
+  const out = Object.assign({last: null, lastDate: null, lastSets: []}, b, {repsAt: Object.assign({}, b && b.repsAt)});
+  if (L.betterSet(t.best, b && b.best, e)) { out.best = t.best; out.bestDate = t.bestDate; }
+  for (const [k, v] of Object.entries(t.repsAt)) if (!out.repsAt[k] || v.reps > out.repsAt[k].reps) out.repsAt[k] = v;
+  return out;
+}
+const whenTxt = d => d === today() ? 'today' : dShort(d);
+/* the reps to beat at the weight on screen: follows the weight live as it is dragged, swiped or stepped */
+function atWeight(e, b, kg) {
+  if (!b || !['barbell', 'rack', 'machine'].includes(e.logType) || e.distance) return '';
+  const k = fmt(+kg || 0), best = b.repsAt[k], last = b.lastSets.filter(x => fmt(+x.kg || 0) === k).reduce((m, x) => Math.max(m, L.setReps(x, e)), -1);
+  if (!best) return `First time at ${k} kg`;
+  const reps = best.reps === 1 ? 'rep' : 'reps';
+  return last >= 0 ? `At ${k} kg: last ${last}, best ${best.reps} ${reps}` : `At ${k} kg: best ${best.reps} ${reps}`;
+}
+function refTiles(s, e, c) {
+  const b = bestsFor(s, e);
+  if (!b) return `<div class="subw">first time</div>`;
+  const tile = (lbl, x, d) => x ? `<button data-act="lastPeek"><small>${lbl}, ${whenTxt(d)}</small><b>${setShort(x, e)}</b></button>` : '';
+  const aw = c && c.type !== 'warmup' ? atWeight(e, b, c.kg) : '';
+  return `<div class="refs">${tile('Last', b.last, b.lastDate)}${tile('Best', b.best, b.bestDate)}</div>${aw ? `<div class="atw" data-atw>${aw}</div>` : ''}`;
+}
 
 function logScreen(s, it, e, i) {
   const st = D.settings();
@@ -138,8 +163,9 @@ function logScreen(s, it, e, i) {
   if (done) {
     /* every planned set is logged: a summary, not dead steppers */
     const real = it.sets.filter(x => x.done && x.type !== 'warmup'), prs = prTagsFor(s);
-    const best = real.length ? real.reduce((a, b) => L.setVolume(b, e) > L.setVolume(a, e) ? b : a) : null;
-    h += `<div class="bigw mid">${real.length}<em> ${real.length === 1 ? 'set' : 'sets'}</em></div><div class="subw">${best ? 'best ' + setShort(best, e) : 'warm-ups only'}${real.some(x => prs.has(x.id)) ? ', <span class="okm">PR</span>' : ''}</div>`;
+    const top = L.topSet(real, e);
+    h += `<div class="bigw mid">${real.length}<em> ${real.length === 1 ? 'set' : 'sets'}</em></div><div class="subw">${top ? 'top set ' + setShort(top, e) : 'warm-ups only'}${real.some(x => prs.has(x.id)) ? ', <span class="okm">PR</span>' : ''}</div>`;
+    if (['barbell', 'rack', 'machine'].includes(e.logType)) h += refTiles(s, e, null);
   } else h += body(s, it, e, c, i);
   /* set type (Warm-up / Working / Drop / Failure); Working is preselected so it costs no taps */
   if (!done && ['barbell', 'rack', 'machine', 'bodyweight'].includes(e.logType) && !e.distance) {
@@ -198,10 +224,6 @@ function hintsRow(s, it, e, c) {
   }
   if (['barbell', 'machine'].includes(e.logType) && st.warmups !== 'off' && !anyDone && !it.sets.some(x => x.type === 'warmup') && c.type !== 'warmup' && L.warmups(e, c.kg, st).length) out.push(`<button class="hint" data-act="addWarm">${ic('plus', 'sm')}Add warm-ups</button>`);
   if (c.type === 'drop') { const prev = it.sets.slice(0, it.sets.indexOf(c)).filter(x => x.done).pop(); if (prev) pill = `<div class="delta"><span class="n">${signed(c.kg - prev.kg)} kg, ${st.drop}% drop</span></div>`; }
-  else if (!out.length && c.type !== 'warmup') {
-    const w = lastTop(e);
-    if (w) { const top = Math.max(...w.map(x => +x.kg || 0)), d = (+c.kg || 0) - top; pill = `<div class="delta"><span class="${d > 0 ? '' : 'n'}">${d === 0 ? 'same as last time' : `${signed(d)} kg vs last time`}</span></div>`; }
-  }
   return pill + (out.length ? `<div class="hints">${out.join('')}</div>` : '');
 }
 const bigKg = kg => `<button class="bigw bigbtn" data-act="typeKg" data-big aria-label="${fmt(kg)} kg. Tap to type a weight">${fmt(kg)}<em> kg</em></button>`;
@@ -219,7 +241,7 @@ const LOGTYPE = {
     const st = D.settings(), bar = L.barFor(e, st), sp = L.splitPlates((c.kg - bar) / 2, L.plateSet(st));
     const prev = c.type === 'drop' ? it.sets.slice(0, it.sets.indexOf(c)).filter(x => x.done).pop() : null;
     const tail = prev ? `was ${L.splitPlates((prev.kg - bar) / 2, L.plateSet(st)).plates.join(' + ') || 'nothing'}` : `steps of ${fmt(L.stepFor(e, st))} kg`;
-    return `${bigKg(c.kg)}<div class="subw">${lastBtn(e)}</div>${hintsRow(s, it, e, c)}<div class="card vis">${barSVG(c.kg, bar, e.variant)}<div class="capx">${prev ? '' : fmt(bar) + ' kg bar, '}per side ${sp.plates.join(' + ') || 'nothing'}${sp.rest ? ` <b style="color:var(--under)">· ${fmt(sp.rest)} short</b>` : ''}, ${tail}</div></div>${e.unilateral ? repsSteppers(e, c, 'Weight', fmt(c.kg)) : repsSteppers(e, c, 'Weight', fmt(c.kg))}`;
+    return `${bigKg(c.kg)}${refTiles(s, e, c)}${hintsRow(s, it, e, c)}<div class="card vis">${barSVG(c.kg, bar, e.variant)}<div class="capx">${prev ? '' : fmt(bar) + ' kg bar, '}per side ${sp.plates.join(' + ') || 'nothing'}${sp.rest ? ` <b style="color:var(--under)">· ${fmt(sp.rest)} short</b>` : ''}, ${tail}</div></div>${e.unilateral ? repsSteppers(e, c, 'Weight', fmt(c.kg)) : repsSteppers(e, c, 'Weight', fmt(c.kg))}`;
   },
   rack(s, it, e, c) {
     const st = D.settings();
@@ -227,18 +249,25 @@ const LOGTYPE = {
     if (e.variant === 'kettlebell') vis = `<div class="notch" aria-hidden="true"></div><div class="strip" data-strip="kg" data-for="${esc(c.id)}" role="listbox" aria-label="Kettlebell">${st.kettlebells.slice().sort((a, b) => a - b).map(k => { const kk = L.unitOf(st) === 'lb' ? Object.keys(L.KB_COLORS).map(Number).reduce((b, x) => Math.abs(x - k * L.LB) < Math.abs(b - k * L.LB) ? x : b) : k, col = L.KB_COLORS[kk] || '#555b67', lt = [4, 6, 10, 14, 16, 18, 22, 40].includes(kk); return `<button role="option" data-pick="${k}" class="${k === c.kg ? 'on' : ''}" style="background:radial-gradient(circle at 38% 30%,#ffffff55,transparent 45%),${col};color:${lt ? '#222' : '#fff'}">${k}</button>`; }).join('')}</div><div class="capx">swipe the kettlebells your gym has</div>`;
     else if (e.variant === 'plate') vis = `<div class="plates">${L.U(st).rack.map(k => { const kl = L.plateLike(k, st), [hh] = PL[kl]; const d = Math.max(26, hh * .36); return `<button data-act="setF" data-f="kg" data-v="${k}" class="${k === c.kg ? 'on' : ''}" aria-label="${k} kilogram plate"><span style="width:${d}px;height:${d}px;background:${L.plateColor(k, st)};color:${[5, 1.25].includes(kl) ? 'var(--plate-lt-ink)' : [15, 10].includes(kl) ? 'var(--on-ok)' : 'var(--on-fill)'}">${fmt(k)}</span></button>`; }).join('')}</div><div class="capx">tap the plate you are holding</div>`;
     else vis = `${strip('kg', L.dumbbellRange(st), c.kg, v => fmt(v), '', 'Dumbbell weight', c.id)}<div class="capx">swipe the rack, ${fmt(st.dbMin)} to ${fmt(st.dbMax)} kg, every ${fmt(st.steps.dumbbell)} kg</div>`;
-    const sub = e.pair ? `each hand, ${fmt(c.kg * 2)} kg total, ${lastBtn(e)}` : `${e.variant === 'plate' ? 'one plate' : e.variant === 'kettlebell' ? 'one kettlebell' : 'one dumbbell'}, ${lastBtn(e)}`;
-    return `${bigKg(c.kg)}<div class="subw" data-sub>${sub}</div>${hintsRow(s, it, e, c)}<div class="card vis">${vis}</div>${e.distance ? distanceBlock(c) : repsSteppers(e, c, e.pair ? 'Weight each' : 'Weight', fmt(c.kg))}`;
+    const sub = e.pair ? `each hand, ${fmt(c.kg * 2)} kg total` : e.variant === 'plate' ? 'one plate' : e.variant === 'kettlebell' ? 'one kettlebell' : 'one dumbbell';
+    return `${bigKg(c.kg)}<div class="subw" data-sub>${sub}</div>${refTiles(s, e, c)}${hintsRow(s, it, e, c)}<div class="card vis">${vis}</div>${e.distance ? distanceBlock(c) : repsSteppers(e, c, e.pair ? 'Weight each' : 'Weight', fmt(c.kg))}`;
   },
   machine(s, it, e, c) {
     const st = D.settings(), m = L.machineFor(e, st);
     if (m.kind === 'plates') {
       const per = Math.max(0, (c.kg - (m.sled || 0)) / 2), sp = L.splitPlates(per, L.plateSet(st));
-      return `${bigKg(c.kg)}<div class="subw">${m.sled ? `sled ${fmt(m.sled)} kg + ${fmt(per)} per side` : `${fmt(per)} per side`}, ${lastBtn(e)}</div>${hintsRow(s, it, e, c)}<div class="card vis">${machineSVG(per)}<div class="capx">per side ${sp.plates.join(' + ') || 'nothing'}${e.seat ? `, ${esc(e.seat)}` : ''}</div></div>${repsSteppers(e, c, 'Weight', fmt(c.kg))}`;
+      return `${bigKg(c.kg)}<div class="subw">${m.sled ? `sled ${fmt(m.sled)} kg + ${fmt(per)} per side` : `${fmt(per)} per side`}</div>${refTiles(s, e, c)}${hintsRow(s, it, e, c)}<div class="card vis">${machineSVG(per)}<div class="capx">per side ${sp.plates.join(' + ') || 'nothing'}${e.seat ? `, ${esc(e.seat)}` : ''}</div></div>${repsSteppers(e, c, 'Weight', fmt(c.kg))}`;
     }
-    const step = L.stepFor(e, st);
-    const off = +((((+c.kg || 0) % step) + step) % step).toFixed(2) || step, n = Math.min(40, Math.max(m.plates || 20, Math.round(((+c.kg || 0) - off) / step) + 3));
-    return `${bigKg(c.kg)}<div class="subw">pin ${Math.round((c.kg - off) / step) + 1}${e.seat ? `, ${esc(e.seat)}` : ''}, ${lastBtn(e)}</div>${hintsRow(s, it, e, c)}<div class="card vis">${stackPicker('kg', c.kg, step, off, n, c.id)}<div class="capx">tap a plate or drag the pin, ${fmt(step)} kg steps${e.stepLearned ? ' (from your history)' : ''}. Change the step: tap the name</div></div>${repsSteppers(e, c, 'Weight', fmt(c.kg))}`;
+    /* option B (owner, 2026-11-22): the real stack, zoomed round the pin, up to the heaviest weight set in Equipment;
+       fine tune − / + adds the rest in small steps (0.25 kg). Last and best are marked beside their plates. */
+    const sp = L.stackFor(e, st), n = Math.max(1, Math.floor(sp.top / sp.plate + 1e-9)), b = bestsFor(s, e), marks = {};
+    const idx = kg => Math.max(1, Math.min(n, Math.floor(+kg / sp.plate + 1e-6)));
+    if (b && b.last) marks[idx(b.last.kg)] = 'last';
+    if (b && b.best) marks[idx(b.best.kg)] = marks[idx(b.best.kg)] ? 'last, best' : 'best';
+    const pin = idx(c.kg), extra = Math.max(0, +((+c.kg || 0) - pin * sp.plate).toFixed(2));
+    const fine = `<div class="finet"><span>Fine tune</span><div class="pm"><button data-step="cur" data-f="kg" data-dir="-1" aria-label="Lighter by ${fmt(sp.fine)} kg">−</button><b data-fine>+${fmt(extra)} kg</b><button data-step="cur" data-f="kg" data-dir="1" aria-label="Heavier by ${fmt(sp.fine)} kg">+</button></div></div>`;
+    const reps = e.unilateral ? repsSteppers(e, c) : `<div class="card repsc tight"><div><small>Reps</small></div><button data-step="cur" data-f="reps" data-dir="-1" aria-label="Fewer reps">−</button><b>${c.reps || 0}</b><button data-step="cur" data-f="reps" data-dir="1" aria-label="More reps">+</button></div>`;
+    return `${bigKg(c.kg)}${e.seat ? `<div class="subw">${esc(e.seat)}</div>` : ''}${refTiles(s, e, c)}${hintsRow(s, it, e, c)}<div class="card vis stk">${stackPicker('kg', c.kg, sp.plate, n, c.id, marks)}${fine}</div>${reps}`;
   },
   bodyweight(s, it, e, c) {
     const st = D.settings(), bw = D.latestBw(), mode = c.mode || 'plain';
@@ -300,7 +329,7 @@ function stepField(set, e, f, dir, n = 1) {
     case 'kg': {
       if (e.logType === 'rack' && e.variant === 'kettlebell') { const ks = st.kettlebells.slice().sort((a, b) => a - b); const i = ks.indexOf(set.kg); set.kg = ks[Math.max(0, Math.min(ks.length - 1, (i < 0 ? 0 : i) + dir))]; break; }
       if (e.logType === 'rack' && e.variant === 'plate') { const ps = L.U(st).rack; const i = ps.indexOf(set.kg); set.kg = ps[Math.max(0, Math.min(ps.length - 1, (i < 0 ? 3 : i) + dir))]; break; }
-      const step = L.stepFor(e, st) * big, kg = +set.kg || 0;
+      const stk = e.logType === 'machine' && L.machineFor(e, st).kind !== 'plates', step = (stk ? L.stackFor(e, st).fine : L.stepFor(e, st)) * big, kg = +set.kg || 0;
       /* a weight between loadable ones (typed, or converted from the other unit): − / + go to the nearest loadable one below / above */
       const grid = e.logType === 'barbell' || (e.logType === 'rack' && e.variant === 'dumbbell') || (e.logType === 'machine' && L.machineFor(e, st).kind === 'plates');
       if (grid) { const min = e.logType === 'rack' ? st.dbMin : L.minFor(e, st), u = L.stepFor(e, st), k = (kg - min) / u; if (Math.abs(k - Math.round(k)) > 1e-6) { set.kg = L.snapWeight(e, st, +(min + (dir > 0 ? Math.ceil(k) : Math.floor(k)) * u).toFixed(2)); break; } }
@@ -329,7 +358,7 @@ STEP.cur = (dir, ds, n) => withCur((c, e, it, s, i) => { const f = ds.f === 'min
 A.setF = d => withCur((c, e, it, s, i) => { const v = isNaN(+d.v) ? d.v : +d.v, b = c[d.f]; c[d.f] = v; if (CARRY.includes(d.f)) carry(it, i, d.f, b, v); });
 /* strips on the Log screen write only into the set they were drawn for */
 function stripSet(st, field, val) { const s = D.session(); if (!s) return; const it = curItem(s), i = it ? curIdx(it) : -1; if (i < 0 || it.sets[i].id !== st.dataset.for) return; const c = it.sets[i], b = c[field]; c[field] = val; carry(it, i, field, b, val); D.saveSession(s); render(); }
-STRIP.kg = {live(v) { const b = $('[data-big]'); if (b) b.innerHTML = `${fmt(v)}<em> kg</em>`; const t = $('[data-logtxt]'); if (t) t.textContent = t.textContent.replace(/: [\d.]+ ×/, `: ${fmt(v)} ×`); }, set(v, st) { stripSet(st, 'kg', v); }};
+STRIP.kg = {live(v) { const b = $('[data-big]'); if (b) b.innerHTML = `${fmt(v)}<em> kg</em>`; const fz = $('[data-fine]'); if (fz) fz.textContent = '+0 kg'; const a = $('[data-atw]'), s = a && D.session(), it = s && curItem(s); if (it) { const e = D.ex(it.exId); a.textContent = atWeight(e, bestsFor(s, e), v); } const t = $('[data-logtxt]'); if (t) t.textContent = t.textContent.replace(/: [\d.]+ ×/, `: ${fmt(v)} ×`); }, set(v, st) { stripSet(st, 'kg', v); }};
 STRIP.add = {live(v) { const bw = D.latestBw(); const x = $('[data-extra]'), n = $('[data-net]'); if (x) x.textContent = fmt(v); if (n) n.textContent = fmt(bw + v); }, set(v, st) { stripSet(st, 'add', v); }};
 STRIP.assist = {live(v) { const bw = D.latestBw(); const x = $('[data-extra]'), n = $('[data-net]'); if (x) x.textContent = fmt(v); if (n) n.textContent = fmt(bw - v); }, set(v, st) { stripSet(st, 'add', -v); }};
 A.bwMode = d => withCur((c, e, it, s, i) => { const bm = c.mode, ba = c.add; c.mode = d.v; if (d.v === 'plain') c.add = 0; else if (d.v === 'added') c.add = Math.max(0, c.add || 0) || 10; else { c.atype = c.atype || 'band'; c.add = -(c.atype === 'band' ? bandOf(c.band).kg : 25); } carry(it, i, 'mode', bm, c.mode); carry(it, i, 'add', ba, c.add); });
@@ -494,9 +523,9 @@ SHEETS.overview = {cls: 'tall', title: 'Workout overview', render() {
   const rows = s.items.map((it, i) => {
     const e = D.ex(it.exId), dn = it.sets.filter(x => x.done && x.type !== 'warmup'), left = curIdx(it) < 0;
     const t = left && dn.length ? 'done' : it === cur ? 'cur' : 'next';
-    const best = dn.length ? dn.reduce((a, b) => L.setVolume(b, e) > L.setVolume(a, e) ? b : a) : null;
+    const top = L.topSet(dn.filter(L.isReal), e), ever = (bestsFor(s, e) || {}).best;
     const plan = it.sets.filter(x => x.type !== 'warmup' && !x.done).length;
-    const sub = t === 'cur' ? `now, ${dn.length ? `${dn.length} done, ${plan} to go` : `${plural(plan, 'set')}`}` : dn.length ? `${it === cur ? 'now, ' : ''}${plural(dn.length, 'set')}${best ? ', best ' + setShort(best, e) : ''}${plan ? `, ${plan} to go` : ''}` : `${plural(plan, lab[it.uid] ? 'round' : 'set')}, ${lastText(e)}`;
+    const sub = (t === 'cur' ? `now, ${dn.length ? `${dn.length} done, ${plan} to go` : `${plural(plan, 'set')}`}` : dn.length ? `${it === cur ? 'now, ' : ''}${plural(dn.length, 'set')}${top ? ', top set ' + setShort(top, e) : ''}${plan ? `, ${plan} to go` : ''}` : `${plural(plan, lab[it.uid] ? 'round' : 'set')}, ${lastText(e)}`) + (ever ? ', best ever ' + setShort(ever, e) : '');
     const pr = it.sets.some(x => prs.has(x.id));
     return `<div class="ovr ${it === cur ? 'cur' : ''}" data-i="${i}"><span class="mk ${t}">${t === 'done' ? ic('check', 'xs') : ''}</span><button class="ovn" data-act="jump" data-uid="${it.uid}" aria-label="Go to ${esc(e.name)}"><b>${lab[it.uid] ? `<span class="ss">${lab[it.uid]}</span>` : ''}${esc(e.name)}</b><small>${sub}${pr ? ' <span class="tag">PR</span>' : ''}</small></button><span class="grip" data-grip role="button" tabindex="0" aria-label="Drag to reorder ${esc(e.name)}. Arrow keys move it.">${ic('grip', 'sm')}</span></div>` +
       (i < s.items.length - 1 ? `<div class="jn ${it.link ? 'on' : ''}"><button data-act="link" data-i="${i}" aria-pressed="${!!it.link}" aria-label="${it.link ? 'Unlink' : 'Link as superset:'} ${esc(e.name)} and ${esc(D.ex(s.items[i + 1].exId).name)}">${ic('link', 'xs')}</button></div>` : '');
@@ -560,7 +589,7 @@ SHEETS.exopts = {title: 'Exercise options', render() {
     <label class="card fld"><small>Pinned note, shows every time</small><input data-in="exnote" value="${esc(e.note)}" maxlength="140" placeholder="Grip, cues, setup"></label>
     ${e.logType === 'machine' ? `<label class="card fld"><small>Seat and pad settings</small><input data-in="exseat" value="${esc(e.seat)}" maxlength="60" placeholder="seat 4, pad 2"></label>
     <div class="sec"><h5>Weight step on this machine</h5><span>${e.stepLearned ? 'from your history' : 'each tap of − / +'}</span></div>
-    <div class="chipz">${[1, 1.25, 2.5, 5, 10].map(v => `<button class="${L.stepFor(e, st) === v ? 'on' : ''}" data-act="exstep" data-v="${v}">${fmt(v)} kg</button>`).join('')}</div>` : ''}
+    <div class="chipz">${[...new Set(L.U(st).stackSteps.concat(L.stepFor(e, st)))].sort((a, b) => a - b).map(v => `<button class="${L.stepFor(e, st) === v ? 'on' : ''}" data-act="exstep" data-v="${v}">${fmt(v)} kg</button>`).join('')}</div>` : ''}
     <div class="sec"><h5>Rest after each set</h5><span>${st.restPerExercise ? 'this exercise' : 'same for all (Settings)'}</span></div>
     <div class="chipz">${[0, 30, 60, 90, 120, 150, 180, 240].map(v => `<button class="${(e.rest || 0) === v ? 'on' : ''}" data-act="exrest" data-v="${v}">${v ? mmss(v) : 'none'}</button>`).join('')}</div>
     <div class="card list" style="margin-top:12px">
@@ -656,7 +685,7 @@ function libBody(sp) {
   const q = LIB.q.trim().toLowerCase(), g = (GROUPS.find(x => x[0] === LIB.g) || GROUPS[0])[1];
   let list = D.library().filter(e => (!g || (g === 'fav' ? e.fav : g.includes(e.primary))) && (!q || e.name.toLowerCase().includes(q) || e.primary.includes(q) || (L.TYPE_LABEL[e.logType] || '').toLowerCase().includes(q)));
   if (sp.m === 'progress' || sp.m === 'compare') { const used = new Set(); D.workouts().forEach(w => w.items.forEach(it => used.add(it.exId))); list = list.filter(e => used.has(e.id)); }
-  const row = (e, act = 'libPick') => { const l = D.lastOf(e.id); const top = l ? l.sets.filter(x => x.type !== 'warmup').pop() : null; return `<div class="librow"><button class="row" data-act="${act}" ${act === 'go' ? 'data-v="newex"' : ''} data-id="${esc(e.id)}"><span class="addb" aria-hidden="true">${ic(TYPEICON[e.logType] || 'bar', 'sm')}</span><span class="grow"><b>${esc(e.name)}${e.custom ? ' <span class="tag w" style="font-size:10px">yours</span>' : ''}</b><small>${esc(L.TYPE_LABEL[e.logType])}${e.variant && L.VARIANT_LABEL[e.variant] ? ', ' + esc(L.VARIANT_LABEL[e.variant]) : ''}${e.unilateral ? ', one side' : ''}, ${top ? 'last ' + setShort(top, e) : 'never logged'}</small></span><span class="addb" aria-hidden="true">${ic(act === 'go' ? 'edit' : sp.m === 'progress' || sp.m === 'compare' ? 'chev' : 'plus', 'sm')}</span></button><button class="star ${e.fav ? 'on' : ''}" data-act="favTog" data-id="${esc(e.id)}" aria-pressed="${e.fav}" aria-label="${e.fav ? 'Remove from' : 'Add to'} favourites: ${esc(e.name)}">${ic('star', 'sm')}</button></div>`; };
+  const row = (e, act = 'libPick') => { const b = D.bests()[e.id], l = !b && e.logType === 'cardio' ? D.lastOf(e.id) : null, top = l ? l.sets.filter(x => x.type !== 'warmup').pop() : null; return `<div class="librow"><button class="row" data-act="${act}" ${act === 'go' ? 'data-v="newex"' : ''} data-id="${esc(e.id)}"><span class="addb" aria-hidden="true">${ic(TYPEICON[e.logType] || 'bar', 'sm')}</span><span class="grow"><b>${esc(e.name)}${e.custom ? ' <span class="tag w" style="font-size:10px">yours</span>' : ''}</b><small>${esc(L.TYPE_LABEL[e.logType])}${e.variant && L.VARIANT_LABEL[e.variant] ? ', ' + esc(L.VARIANT_LABEL[e.variant]) : ''}${e.unilateral ? ', one side' : ''}, ${b ? `last ${setShort(b.last, e)}, best ${setShort(b.best, e)}` : top ? 'last ' + setShort(top, e) : 'never logged'}</small></span><span class="addb" aria-hidden="true">${ic(act === 'go' ? 'edit' : sp.m === 'progress' || sp.m === 'compare' ? 'chev' : 'plus', 'sm')}</span></button><button class="star ${e.fav ? 'on' : ''}" data-act="favTog" data-id="${esc(e.id)}" aria-pressed="${e.fav}" aria-label="${e.fav ? 'Remove from' : 'Add to'} favourites: ${esc(e.name)}">${ic('star', 'sm')}</button></div>`; };
   if (!list.length) return q ? `<div class="card empty" style="margin-top:12px"><b>No match for "${esc(LIB.q)}"</b><p class="lede">Create it once and it logs like any built-in exercise.</p><button class="btn" style="margin-top:12px" data-act="newexFrom" data-q="${esc(LIB.q)}">${ic('plus', 'sm')}Create "${esc(LIB.q)}"</button></div>` : `<p class="lede" style="margin-top:14px">Nothing logged yet.</p>`;
   let h = '';
   if (sp.m === 'progress' && !q && LIB.g === 'All') h += `<div class="card list" style="margin-top:12px"><button class="row" data-act="progBw"><span class="addb" aria-hidden="true">${ic('scale', 'sm')}</span><span class="grow"><b data-body>Bodyweight</b><small>weekly weigh-ins, ${D.weighins().length} so far</small></span>${ic('chev', 'sm')}</button></div>`;
