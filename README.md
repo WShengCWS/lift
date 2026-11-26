@@ -139,7 +139,7 @@ This is where you spend the workout. Top to bottom:
 - **The picture** shows how to load it: plates per side on the bar, the pin on a weight stack, the dumbbell, the band.
 - **Weight and Reps steppers**: tap − / + (hold to repeat). Dumbbells and kettlebells also have a swipe strip of your rack.
 - **Cable and stack machines**: the real stack, about ten plates round the pin, every plate labelled, with **last** and **best** beside their plates. Tap a plate or drag the pin; drag along the thin bar beside it to jump anywhere on the whole stack (up to 200 kg / 440 lb, change it in Equipment). **Fine tune − / +** under the stack adds 0.25 kg (0.5 lb) a tap, shown on the pin as **pin 7 +0.75**.
-- **Set type**: Warm-up, Working, Drop, Failure.
+- **Set type**: Warm-up, Working, Drop, Failure. On a working set, **Warm-up** adds warm-up sets on their own row (about 50% × 10, 75% × 6 and 85% × 3 of the working weight; barbells start with the empty bar) and your working sets stay as they are. Tap it again for one more warm-up.
 - **Log set: 87.5 × 6** saves the set, buzzes, and starts the rest timer. An **Undo** shows for a few seconds. It always stays above the tab bar.
 - **Set tiles** along the bottom: done sets are solid, the current one is outlined, planned ones are dashed. Tap a tile to go to it or edit it; **press and hold** a planned set to remove it; **+** adds a set any time. Warm-ups get their own row above.
 

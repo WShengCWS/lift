@@ -373,6 +373,13 @@ A.stype = d => withCur((c, e, it, s, i) => {
     const ds = Object.assign(copySet(prev, e), {type: 'drop', kg: L.dropWeight(e, prev.kg, D.settings()), inserted: true});
     it.sets.splice(i, 0, ds); it.si = i;
     s.rest = null; /* no rest timer for a drop */
+  } else if (t === 'warmup' && c.type !== 'warmup') {
+    /* owner, 2026-11-26: a working set stays a working set; warm-ups are added on their own row (the 3-stage ramp the first time,
+       one more each tap after that) and the first new one becomes the current set */
+    const lastW = it.sets.map(x => x.type).lastIndexOf('warmup'), pos = lastW >= 0 ? lastW + 1 : it.sets.findIndex(x => x.type !== 'warmup');
+    const add = lastW >= 0 ? [Object.assign(copySet(it.sets[lastW], e), {type: 'warmup'})] : L.warmups(e, c.kg, D.settings()).map(x => Object.assign(blankSet(e), x));
+    if (!add.length) add.push(Object.assign(copySet(c, e), {type: 'warmup'}));
+    it.sets.splice(pos, 0, ...add); it.si = pos;
   } else if (c.type === 'drop' && c.inserted) { it.sets.splice(i, 1); it.si = null; }
   else c.type = t;
 });
@@ -424,9 +431,10 @@ A.logSet = () => {
   if (e.logType === 'cardio' ? !(c.sec > 0) : e.logType === 'timed' ? !(c.sec > 0) : !(L.setTotalReps(c, e) > 0)) { toast(e.logType === 'timed' ? 'Hold for a few seconds first, or type the time.' : 'Add the reps first.'); return; }
   const before = JSON.stringify(s); /* for Undo */
   c.done = true; c.ts = Date.now(); delete c.inserted;
+  const after = it.sets.findIndex((x, j) => j > i && !x.done); /* owner, 2026-11-26: never jump back to an earlier set */
   if (e.logType === 'bodyweight') c.bw = D.latestBw();
   if (e.logType === 'band' || (e.logType === 'bodyweight' && c.mode === 'assisted' && c.atype !== 'machine')) c.bandKg = bandOf(c.band).kg;
-  it.si = null;
+  it.si = after >= 0 ? after : null;
   /* where next: supersets go straight to the partner; rest starts after the last one in the group */
   const grp = groupOf(s, it);
   let rest = restFor(e, c);
@@ -484,7 +492,8 @@ A.openRest = () => nav('rest');
 VIEWS.rest = {dock: false, render() {
   const s = D.session(); if (!s) return VIEWS.log.render({});
   const R = 110, C = 2 * Math.PI * R, r = s.rest;
-  const it = curItem(s), e = it && D.ex(it.exId), i = it ? curIdx(it) : -1, nx = i >= 0 ? it.sets[i] : null;
+  let it = curItem(s); if (it && curIdx(it) < 0) it = nextItem(s, it) || it; /* finished: show what comes next */
+  const e = it && D.ex(it.exId), i = it ? curIdx(it) : -1, nx = i >= 0 ? it.sets[i] : null;
   const st = D.settings();
   let plateTip = '';
   if (e && nx && e.logType === 'barbell') {
@@ -509,7 +518,7 @@ function updateRestView(s) {
   if (l) l.textContent = left < 0 ? 'Rest over' : 'Rest';
 }
 A.restAdj = d => { const s = D.session(); if (!s.rest) return; s.rest.end += +d.v * 1000; s.rest.total = Math.max(5, s.rest.total + +d.v); if (s.rest.end > Date.now()) s.rest.rang = false; D.saveSession(s); tick(); };
-A.restSkip = () => { const s = D.session(); s.rest = null; D.saveSession(s); history.length > 1 ? history.back() : nav('log'); };
+A.restSkip = () => { const s = D.session(); s.rest = null; moveOnIfDone(s); D.saveSession(s); history.length > 1 ? history.back() : nav('log'); };
 A.restStart = d => { const s = D.session(); s.rest = {end: Date.now() + +d.v * 1000, total: +d.v, rang: false}; D.saveSession(s); render(); };
 
 /* ---------- workout overview sheet ---------- */
@@ -821,7 +830,8 @@ function alarmEl() { let el = document.getElementById('alarm'); if (!el) { el = 
 function showAlarm(ago) {
   const s = D.session(); if (!s) return;
   ALARM.open = true;
-  const it = curItem(s), e = it && D.ex(it.exId), i = it ? curIdx(it) : -1, nx = i >= 0 ? it.sets[i] : null, st = D.settings();
+  let it = curItem(s); if (it && curIdx(it) < 0) it = nextItem(s, it) || it; /* finished: the alarm says what comes next */
+  const e = it && D.ex(it.exId), i = it ? curIdx(it) : -1, nx = i >= 0 ? it.sets[i] : null, st = D.settings();
   const next = e && nx ? `<div class="card alarm-next"><div class="lbl">Up next, ${esc(setPill(s, it, e, i).toLowerCase())}</div><div class="alarm-row"><b>${esc(e.name)}</b><b class="serif">${setShort(nx, e)}</b></div>${e.logType === 'barbell' ? `<div style="margin-top:6px">${barSVG(nx.kg, L.barFor(e, st), e.variant)}</div>` : ''}</div>` : (e ? `<div class="card alarm-next"><div class="lbl">Next</div><div class="alarm-row"><b>${esc(e.name)}</b></div></div>` : '');
   const el = alarmEl();
   el.innerHTML = `<div class="alarm" tabindex="-1" role="alertdialog" aria-modal="true" aria-labelledby="alarmT" aria-describedby="alarmD">
@@ -839,8 +849,10 @@ function showAlarm(ago) {
   setTimeout(() => { const d = $('.alarm', el); d && d.focus({preventScroll: true}); }, 60); /* announce it; Tab reaches the knob */
 }
 function closeAlarm() { ALARM.open = false; clearInterval(ALARM.ring); try { navigator.vibrate && navigator.vibrate(0); } catch (e) {} const el = alarmEl(); el.classList.remove('open'); el.innerHTML = ''; }
+/* the exercise on screen is finished: move on to the next one that still has sets (the summary stays up while resting) */
+function moveOnIfDone(s) { const it = curItem(s); if (curIdx(it) < 0) { const nx = nextItem(s, it); if (nx) s.cur = nx.uid; } }
 function dismissAlarm() {
-  const s = D.session(); if (s) { s.rest = null; D.saveSession(s); }
+  const s = D.session(); if (s) { s.rest = null; moveOnIfDone(s); D.saveSession(s); }
   closeAlarm(); vib(20);
   if (S.view !== 'log') nav('log'); else { render(); window.scrollTo(0, 0); }
 }

@@ -243,12 +243,15 @@ function e1rm(w, r, formula = 'epley') {
   if (formula === 'brzycki') return r >= 37 ? 0 : w * 36 / (37 - r);
   return w * (1 + r / 30);
 }
+/* warm-ups: the common 3-stage ramp, about 50% x 10, 75% x 6 and 85% x 3 of the working weight (owner, 2026-11-26);
+   barbells start with the empty bar. Rounded down to what the gym can make (racks: the nearest dumbbell or kettlebell). */
+const WARM_RAMP = [[0.5, 10], [0.75, 6], [0.85, 3]];
 function warmups(e, kg, st) {
-  if (!['barbell', 'machine'].includes(e.logType)) return [];
+  if (!['barbell', 'machine', 'rack'].includes(e.logType) || e.distance || !(+kg > 0)) return [];
   const step = stepFor(e, st), min = minFor(e, st), out = [];
-  const ramp = e.logType === 'barbell' ? [[0, 10], [0.5, 8], [0.7, 5], [0.85, 3]] : [[0.5, 10], [0.7, 6], [0.85, 3]];
+  const ramp = e.logType === 'barbell' ? [[0, 10]].concat(WARM_RAMP) : WARM_RAMP;
   for (const [p, reps] of ramp) {
-    const w = p === 0 ? min : Math.max(min || step, +(min + roundTo(kg * p - min, step, 'down')).toFixed(2));
+    const w = e.logType === 'rack' ? snapWeight(e, st, kg * p) : p === 0 ? min : Math.max(min || step, +(min + roundTo(kg * p - min, step, 'down')).toFixed(2));
     if (w >= kg) continue;
     if (out.length && out[out.length - 1].kg === w) continue;
     out.push({type: 'warmup', kg: w, reps});
