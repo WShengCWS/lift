@@ -305,7 +305,7 @@ html[data-theme=dark] .delta span{color:var(--on-ok)}
 .bigbtn{all:unset;box-sizing:border-box;display:block;width:100%;cursor:text;text-align:center;font-family:var(--font-display);font-size:104px;line-height:.95;letter-spacing:-2px;margin-top:10px;border-radius:20px}
 .bigbtn:active{transform:scale(.98)}
 .lastb{all:unset;cursor:pointer;color:inherit;font:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;padding:6px 0}
-.repsc .lastb{display:block;font-size:12px;font-weight:700;color:var(--soft);padding:2px 0}
+.repsc button.lastb{display:block;width:auto;height:auto;border-radius:0;background:none;font-size:12px;font-weight:700;color:var(--soft);padding:2px 0;text-align:left;line-height:1.25} /* 2.13.2: not a round − / + button */
 .rowlbl{font-size:12px;font-weight:800;color:var(--soft);margin:14px 2px -4px}
 .sets2.warm button{min-width:54px;padding:7px 9px;font-size:12px;border-radius:14px}
 .sets2 .add{flex:0 0 auto;min-width:48px;display:flex;align-items:center;justify-content:center;background:none;border:1.5px dashed var(--soft);color:var(--soft)}
@@ -361,3 +361,45 @@ html[data-theme=dark] .delta span{color:var(--on-ok)}
 .finet{display:flex;align-items:center;justify-content:space-between;margin-top:4px;padding:4px 4px 0 10px;border-top:1px solid var(--edge)}
 .finet>span{font-size:13px;font-weight:800;color:var(--soft)}.finet .pm{display:flex;align-items:center;gap:8px}
 .finet b{min-width:76px;text-align:center;font-size:15px;font-weight:800}
+/* 2.14 progression: rule picker, fewest reps under double, Next time on Finish */
+.rulec{padding:10px}.rulec .lede{margin:8px 4px 2px}
+.pm.rmin{margin-top:4px;align-items:center;font-size:12px;font-weight:800}.pm.rmin span{color:var(--soft);font-weight:700;margin-right:6px}
+.row .nxt{font-size:14px;font-weight:800;white-space:nowrap}
+/* 2.15 body map: outline and untrained muscles follow the ink colour, so light and dark both work */
+.bmapc{padding:14px 12px 12px}.bmap{display:flex;justify-content:center;gap:4px}.bmap svg{width:47%;max-width:180px;height:auto;display:block}
+.bmap .bs{fill:color-mix(in srgb,var(--ink) 7%,transparent)}.bmap .bm{fill:color-mix(in srgb,var(--ink) 13%,transparent);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bmap .bm.g1,.bmap .bm.g2,.bmap .bm.g3,.bmap .bm.g4{fill:var(--ok)}.bmap .bm.g1{fill-opacity:.35}.bmap .bm.g2{fill-opacity:.55}.bmap .bm.g3{fill-opacity:.8}
+.bmleg .g1,.bmleg .g2,.bmleg .g3,.bmleg .g4{background:var(--ok)}.bmleg .g1{opacity:.35}.bmleg .g2{opacity:.55}.bmleg .g3{opacity:.8}
+.bmap .bm.bu,.bmleg .bu{fill:var(--under);background:var(--under)}.bmap .bm.bo,.bmleg .bo{fill:var(--over);background:var(--over)}
+.bmap .bm.sel{stroke:var(--ink);stroke-width:7}
+.bmcap{margin:8px 0 2px;text-align:center;font-size:12px;font-weight:700;color:var(--soft);min-height:18px}.bmcap b{text-transform:capitalize;color:var(--ink);margin-right:6px}
+.bmleg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;font-size:11px;font-weight:700;color:var(--soft)}.bmleg span{display:inline-flex;align-items:center;gap:4px}
+.bmleg i{display:inline-block;width:14px;height:8px;border-radius:3px}.bmleg .b0{background:color-mix(in srgb,var(--ink) 13%,transparent)}.bmleg .bmscale{gap:3px}.bmscale i{width:12px}
+
+/* 2.16 compact sizes (owner 2026-12-01: same layout, everything was too big). Timers and the Rest over alarm stay big: they are read from across the gym. */
+.card{border-radius:22px}
+.hd h3{font-size:22px}.pt,.ptl,.hd h3.pt{font-size:32px}.sheet .hd h3,.sheet h3{font-size:20px}
+.sec{margin:16px 2px 6px}.sec h5{font-size:15px}
+.exh h3{font-size:19px}
+.bigw,.bigbtn{font-size:84px}.bigw.mid{font-size:70px}.bigw em{font-size:26px}
+#view.logv .bigw:not(.mid){font-size:68px;margin-top:2px}
+.refs button{padding:4px 6px 3px;border-radius:14px}.refs b{font-size:18px}.refs small{font-size:10px}
+.atw{font-size:13px;margin-top:4px}
+.hints{margin-top:6px;gap:6px}.hint{height:34px;padding:0 12px;font-size:12px}
+.vis{margin-top:8px}.vis:not(.stk){padding:6px 6px 8px}.vis:not(.stk)>svg{max-height:92px}
+.steps{gap:8px;margin-top:8px}.st{padding:8px 10px 8px 14px}.st b,.st input{font-size:26px}
+.pm button{width:36px;height:36px;font-size:18px}
+.repsc b{font-size:44px}.repsc button{width:44px;height:44px;font-size:22px}.repsc{grid-template-columns:1fr 44px 72px 44px}
+.repsc.tight b{font-size:38px}.repsc.tight button{width:40px;height:40px}.repsc.tight{grid-template-columns:1fr 40px 64px 40px}
+.eqt b{font-size:28px}
+.seg button{padding:6px 10px}.seg.stype{margin-top:8px}
+.logb{height:50px;font-size:15px;margin-top:8px}
+.sets2{margin-top:8px}.sets2 button{padding:7px 9px;font-size:12px;border-radius:14px;min-width:56px}
+.row{padding:10px 0;min-height:48px;gap:10px}.row b{font-size:14px}.row small{font-size:11.5px}
+.ovr{height:62px}
+.addb{width:32px;height:32px}button.addb{width:36px;height:36px}
+.chip{padding:7px 12px;font-size:12px}
+.fld{padding:8px 14px}.fld input,.fld textarea{font-size:16px}
+.stat3 b{font-size:26px}.mini b,.wi .hd b.serif{font-size:34px}
+.focus h4{font-size:28px}.emptyc .et{font-size:26px}.fin h3{font-size:40px}
+.btn{height:50px;border-radius:25px;font-size:15px}.btn2{height:44px;border-radius:22px;font-size:13px}

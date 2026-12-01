@@ -242,6 +242,36 @@ function mrow(name, sets, range) {
   return `<div class="m"><span class="n">${esc(name)}</span><div class="tr">${range ? `<div class="band" style="left:${Math.min(a, max) / max * 100}%;width:${(Math.min(b, max) - Math.min(a, max)) / max * 100}%"></div>` : ''}<div class="fill" style="width:${Math.min(sets, max) / max * 100}%;background:var(--${st})"></div></div><span class="v" style="color:var(--${st})">${fmt(v)}</span></div>`;
 }
 
+/* ---------- body map (2.15, owner 2026-12-01): MuscleMap's shapes (MIT, data/body.js), front and back ----------
+   kind 'session' (Finish): one green, deeper = more sets. kind 'week' (Stats): yellow behind the weekly range,
+   red over it, the green scale inside it. Grey: no sets. Tap a muscle for its numbers; the list below has them all. */
+function bodyLevel(kind, m, sets, ranges, most) {
+  const n = sets[m] || 0;
+  if (n <= 0) return 'b0';
+  if (kind === 'week') { const r = ranges[m]; if (r && n < r[0]) return 'bu'; if (r && n > r[1]) return 'bo'; }
+  return 'g' + Math.max(1, Math.min(4, Math.ceil(n / most * 4)));
+}
+function bodyMap(kind, sets, ranges = {}) {
+  if (typeof BODY === 'undefined') return '';
+  const most = Math.max(1, ...Object.values(sets));
+  const view = side => { const v = BODY[side], vb = BODY.viewBox[side];
+    return `<svg viewBox="${vb.join(' ')}" role="img" aria-label="${side === 'front' ? 'Front of the body' : 'Back of the body'}">${v.inert.map(d => `<path class="bs" d="${d}"/>`).join('')}${Object.entries(v.m).map(([m, ds]) => ds.map(d => `<path class="bm ${bodyLevel(kind, m, sets, ranges, most)}" data-bm="${m}" d="${d}"/>`).join('')).join('')}</svg>`; };
+  const scale = `<span class="bmscale">Few sets <i class="b0"></i><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i> Many sets</span>`;
+  const legend = kind === 'week' ? `<span><i class="bu"></i>Behind</span><span><i class="bo"></i>Over</span>${scale}` : scale;
+  return `<div class="card bmapc" data-bmap="${kind}" data-sets="${esc(JSON.stringify(sets))}" data-ranges="${esc(JSON.stringify(ranges))}"><div class="bmap">${view('front')}${view('back')}</div><p class="bmcap" data-bmcap>Tap a muscle</p><div class="bmleg">${legend}</div></div>`;
+}
+/* tap a muscle: outline it on both views and say its sets */
+document.addEventListener('click', e => {
+  const p = e.target.closest && e.target.closest('[data-bm]'); if (!p) return;
+  const box = p.closest('[data-bmap]'), m = p.dataset.bm; if (!box) return;
+  const sets = JSON.parse(box.dataset.sets || '{}'), ranges = JSON.parse(box.dataset.ranges || '{}'), n = Math.round((sets[m] || 0) * 2) / 2, r = ranges[m];
+  $$('[data-bm]', box).forEach(x => x.classList.toggle('sel', x.dataset.bm === m));
+  let t;
+  if (box.dataset.bmap === 'week') t = !n ? 'no sets yet this week' : `${fmt(n)} ${n === 1 ? 'set' : 'sets'} this week` + (r ? `, range ${r[0]}–${r[1]}` + (n < r[0] ? ', behind' : n > r[1] ? ', over' : '') : '');
+  else t = !n ? 'not trained this session' : `${fmt(n)} ${n === 1 ? 'set' : 'sets'} this session`;
+  const cap = $('[data-bmcap]', box); if (cap) cap.innerHTML = `<b>${esc(m)}</b><span>${esc(t)}</span>`;
+});
+
 /* ---------- drawings: bar, stack, plate-loaded machine (true-size Olympic plates) ---------- */
 const PL = {25: [118, 22], 20: [118, 18], 15: [118, 15], 10: [118, 12], 5: [62, 11], 2.5: [54, 8], 2: [50, 7], 1.5: [47, 6], 1.25: [44, 6], 1: [44, 5], 0.5: [40, 4], 0.25: [36, 3]};
 const shade = (hex, a) => { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, v + a)); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; };

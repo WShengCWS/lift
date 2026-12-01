@@ -265,7 +265,7 @@ function statsTop(thisW, st, sample) {
   const ms = sample ? {chest: 12, back: 6, shoulders: 9, quads: 8, hamstrings: 3, biceps: 7, triceps: 15, glutes: 4, calves: 6} : L.muscleSets(thisW, exOf);
   const n = sample ? 3 : thisW.length;
   return `<div class="stat3"><div class="card"><div class="lbl">Sessions</div><b class="serif">${n}<small> / ${st.weeklyTarget}</small></b></div><div class="card"><div class="lbl">Sets</div><b class="serif">${sample ? 41 : sum.sets}</b></div><div class="card"><div class="lbl">Volume</div><b class="serif">${sample ? '17.9<small> t</small>' : tons(sum.vol)}</b></div></div>
-    <div class="sec"><h5>Muscle volume</h5><button data-act="go" data-v="ranges">edit ranges</button></div><div class="card list">${MUSCLE_ORDER.filter(m => st.ranges[m] || ms[m]).map(m => mrow(m, ms[m] || 0, st.ranges[m])).join('')}</div>`;
+    <div class="sec"><h5>Muscle volume</h5><button data-act="go" data-v="ranges">edit ranges</button></div>${bodyMap('week', Object.fromEntries(Object.entries(ms).filter(([m]) => m !== 'cardio')), st.ranges)}<div class="card list" style="margin-top:10px">${MUSCLE_ORDER.filter(m => st.ranges[m] || ms[m]).map(m => mrow(m, ms[m] || 0, st.ranges[m])).join('')}</div>`;
 }
 const CAL = {mode: 'weeks', m: 0};
 function calendar(ws, st) {
@@ -545,11 +545,13 @@ A.tplNew = () => { TPL = {id: Store.uid('tpl'), name: 'New template', items: [],
 A.tplEdit = d => { const t = Store.get('templates', d.id); if (!t) return; TPL = JSON.parse(JSON.stringify(t)); nav('tpledit'); };
 VIEWS.tpledit = {dock: false, render() {
   if (!TPL) return VIEWS.templates.render();
+  const rule = L.RULES.includes(TPL.rule) ? TPL.rule : 'linear';
   const lab = {}; let g = 0, k = 1; TPL.items.forEach((x, i) => { const prev = i > 0 && TPL.items[i - 1].link; if (!prev && x.link) { g++; k = 1; } if (prev || x.link) lab[i] = String.fromCharCode(64 + g) + (k++); });
   return `<div class="hd"><button class="rb" data-act="back" aria-label="Back">${ic('back')}</button><button class="btn2" style="flex:0 0 auto;height:40px" data-act="tplSave">Save</button></div>
   <label class="card fld" style="margin-top:16px"><small>Name</small><input data-in="tplname" value="${esc(TPL.name)}" maxlength="40"></label>
-  <div class="sec"><h5>Exercises</h5><span>sets × target reps</span></div>
-  ${TPL.items.length ? `<div class="card ovl">${TPL.items.map((x, i) => { const e = exOf(x.exId); return `<div class="ovr" data-i="${i}" style="grid-template-columns:34px 1fr auto 44px;height:auto;min-height:74px;padding:6px 0"><span class="mk next"></span><div style="min-width:0"><b style="font-size:14px;font-weight:800;display:flex;gap:6px;align-items:center">${lab[i] ? `<span class="ss">${lab[i]}</span>` : ''}${esc(e.name)}</b><div class="pm" style="margin-top:6px;align-items:center;font-size:13px;font-weight:800"><button data-step="tpl" data-i="${i}" data-f="sets" data-dir="-1" aria-label="Fewer sets" style="width:34px;height:34px">−</button>${x.sets}<button data-step="tpl" data-i="${i}" data-f="sets" data-dir="1" aria-label="More sets" style="width:34px;height:34px">+</button><span style="color:var(--soft);margin:0 4px">×</span><button data-step="tpl" data-i="${i}" data-f="reps" data-dir="-1" aria-label="Fewer reps" style="width:34px;height:34px">−</button>${x.reps || '–'}<button data-step="tpl" data-i="${i}" data-f="reps" data-dir="1" aria-label="More reps" style="width:34px;height:34px">+</button></div></div><button class="grip" data-act="tplDel" data-i="${i}" aria-label="Remove ${esc(e.name)}">${ic('x', 'sm')}</button><span class="grip" data-grip role="button" tabindex="0" aria-label="Drag to reorder ${esc(e.name)}">${ic('grip', 'sm')}</span></div>${i < TPL.items.length - 1 ? `<div class="jn ${x.link ? 'on' : ''}"><button data-act="tplLink" data-i="${i}" aria-pressed="${!!x.link}" aria-label="Link as superset">${ic('link', 'xs')}</button></div>` : ''}`; }).join('')}</div>` : `<p class="lede">No exercises yet.</p>`}
+  <div class="sec"><h5>Progression</h5></div><div class="card rulec">${segb('tplRule', [['off', 'Off'], ['linear', 'Linear'], ['double', 'Double']], rule)}<p class="lede">${RULE_DESC[rule]}</p></div>
+  <div class="sec"><h5>Exercises</h5><span>${rule === 'double' ? 'sets × most reps' : 'sets × target reps'}</span></div>
+  ${TPL.items.length ? `<div class="card ovl">${TPL.items.map((x, i) => { const e = exOf(x.exId); return `<div class="ovr" data-i="${i}" style="grid-template-columns:34px 1fr auto 44px;height:auto;min-height:74px;padding:6px 0"><span class="mk next"></span><div style="min-width:0"><b style="font-size:14px;font-weight:800;display:flex;gap:6px;align-items:center">${lab[i] ? `<span class="ss">${lab[i]}</span>` : ''}${esc(e.name)}</b><div class="pm" style="margin-top:6px;align-items:center;font-size:13px;font-weight:800"><button data-step="tpl" data-i="${i}" data-f="sets" data-dir="-1" aria-label="Fewer sets" style="width:34px;height:34px">−</button>${x.sets}<button data-step="tpl" data-i="${i}" data-f="sets" data-dir="1" aria-label="More sets" style="width:34px;height:34px">+</button><span style="color:var(--soft);margin:0 4px">×</span><button data-step="tpl" data-i="${i}" data-f="reps" data-dir="-1" aria-label="Fewer reps" style="width:34px;height:34px">−</button>${x.reps || '–'}<button data-step="tpl" data-i="${i}" data-f="reps" data-dir="1" aria-label="More reps" style="width:34px;height:34px">+</button></div>${rule === 'double' ? `<div class="pm rmin"><span>Fewest reps</span><button data-step="tpl" data-i="${i}" data-f="repsMin" data-dir="-1" aria-label="Fewer reps at the bottom of the range" style="width:30px;height:30px">−</button>${L.planOf('double', x).repsMin || '–'}<button data-step="tpl" data-i="${i}" data-f="repsMin" data-dir="1" aria-label="More reps at the bottom of the range" style="width:30px;height:30px">+</button></div>` : ''}</div><button class="grip" data-act="tplDel" data-i="${i}" aria-label="Remove ${esc(e.name)}">${ic('x', 'sm')}</button><span class="grip" data-grip role="button" tabindex="0" aria-label="Drag to reorder ${esc(e.name)}">${ic('grip', 'sm')}</span></div>${i < TPL.items.length - 1 ? `<div class="jn ${x.link ? 'on' : ''}"><button data-act="tplLink" data-i="${i}" aria-pressed="${!!x.link}" aria-label="Link as superset">${ic('link', 'xs')}</button></div>` : ''}`; }).join('')}</div>` : `<p class="lede">No exercises yet.</p>`}
   <div style="margin-top:12px;display:flex"><button class="btn2" data-act="library" data-m="tpl">${ic('plus', 'sm')}Add exercise</button></div>
   ${!TPL.isNew ? `<div class="btns" style="margin-top:20px"><button class="btn2 danger" data-act="tplRemove">${ic('trash', 'sm')}Delete template</button></div>` : ''}`;
 }, bind(el) {
@@ -559,7 +561,20 @@ VIEWS.tpledit = {dock: false, render() {
   });
 }};
 function tplMove(i, d) { const a = TPL.items, j = Math.max(0, Math.min(a.length - 1, i + d)); if (j !== i) { if (i > 0) a[i - 1].link = false; const [x] = a.splice(i, 1); x.link = false; a.splice(j, 0, x); if (j > 0) a[j - 1].link = false; } if (a.length) a[a.length - 1].link = false; render(); }
-STEP.tpl = (dir, ds) => { const x = TPL.items[+ds.i]; if (!x) return; if (ds.f === 'sets') x.sets = Math.max(1, Math.min(10, x.sets + dir)); else x.reps = Math.max(0, Math.min(50, (x.reps || 0) + dir)); render(); };
+STEP.tpl = (dir, ds) => {
+  const x = TPL.items[+ds.i]; if (!x) return;
+  if (ds.f === 'sets') x.sets = Math.max(1, Math.min(10, x.sets + dir));
+  else if (ds.f === 'repsMin') x.repsMin = Math.max(1, Math.min((x.reps || 2) - 1, (L.planOf('double', x).repsMin || 1) + dir));
+  else { x.reps = Math.max(TPL.rule === 'double' ? 2 : 0, Math.min(50, (x.reps || 0) + dir)); if (x.repsMin && x.repsMin >= x.reps) x.repsMin = x.reps - 1; }
+  render();
+};
+/* 2.14: the template's progression rule */
+const RULE_DESC = {
+  off: "No targets. LIFT fills in last time's numbers and leaves the weight to you.",
+  linear: 'Hit every rep in every set and the weight goes up one step. Miss 3 sessions in a row at one weight and it backs off about 10%.',
+  double: 'Same weight, one more rep each session. When every set reaches the most reps, the weight goes up one step and reps go back to the fewest.',
+};
+A.tplRule = d => { TPL.rule = d.v; if (d.v === 'double') TPL.items.forEach(x => { if (!(x.reps >= 2)) x.reps = 12; x.repsMin = L.planOf('double', x).repsMin; }); render(); };
 IN.tplname = v => { TPL.name = v.trim().slice(0, 40) || 'Template'; };
 A.tplLink = d => { const x = TPL.items[+d.i]; x.link = !x.link; render(); };
 A.tplDel = d => { TPL.items.splice(+d.i, 1); if (TPL.items.length) TPL.items[TPL.items.length - 1].link = false; render(); };

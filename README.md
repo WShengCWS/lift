@@ -37,16 +37,18 @@ Works offline, installs on your phone and keeps your data on your device. In Eng
 ## What it does
 
 **Logging**
-- One-tap **Log set** with last time's numbers filled in, and a nudge to try the next step up
+- One-tap **Log set** with last time's numbers filled in, and a **target for next time** from your template's progression rule: **Off**, **Linear** (+1 step when every set hits, back off after 3 misses) or **Double** (climb a rep range, then +1 step)
 - The weight drawn as **plates on the bar, per side**, rebuilt live as you change it
 - Seven log types: barbell, rack (dumbbells, kettlebells, plates), machine, bodyweight (plain, added or assisted), band, timed holds and cardio
 - Swipe a machine's weight in its own steps (learned from your history), or tap the big number and type any weight
-- Warm-up sets on their own row, working, drop and failure sets, supersets, notes on a set or pinned to an exercise
-- A **rest timer** that starts by itself, and a full-screen **alarm** when rest is over: slide to lift, or snooze 30 seconds
+- Warm-up sets on their own row (a 3-stage ramp worked out from your working weight), working, drop and failure sets, supersets, notes on a set or pinned to an exercise
+- A **rest timer** that starts by itself, and a full-screen **alarm** when rest is over: slide to lift, or snooze 30 seconds. After an exercise's last set, LIFT moves on to the next one
 
 **Progress**
 - Personal records flagged as you lift, and your **last and best** set for each exercise on the log screen, the exercise list, the workout overview and each workout's page
 - Charts per exercise for max weight, volume, estimated 1RM and reps, and a best-reps-per-weight table
+- A **body map** (front and back) of the muscles you trained: green by sets on the workout summary, and on Stats yellow when a muscle is behind its weekly range, red when it's over
+- A **Next time** card when you finish: each exercise's target for next session and why
 - Weekly sets per muscle against target ranges, push/pull and upper/lower balance, streaks
 - 12-week trends, a tappable training calendar, a 1RM calculator and weekly bodyweight weigh-ins
 
@@ -58,7 +60,7 @@ Works offline, installs on your phone and keeps your data on your device. In Eng
 
 **Comfort**
 - **kg or lb**, **km or miles**; English or Simplified Chinese; light, dark or follow-the-phone theme; "reduce glass" and a larger text size
-- 56 px main buttons for one-handed use mid-set; keyboard focus rings; animations turn off with Reduce motion
+- A compact layout that keeps the log screen on one phone screen, with 50 px main buttons for one-handed use mid-set (Settings › Text size › **Large** makes everything 10% bigger); keyboard focus rings; animations turn off with Reduce motion
 
 ## Install it
 
@@ -135,7 +137,7 @@ This is where you spend the workout. Top to bottom:
 
 - **Workout name and time** (tap for the [overview](#5-during-the-workout)). **Set 2 / 4** shows where you are.
 - **Exercise name** (tap for [exercise options](#5-during-the-workout)) and the equipment chip.
-- **The big weight.** Tap it to type any weight. Under it, two tiles: **Last** (your top set last session) and **Best** (your heaviest set ever, with its reps and date; tap either to see the last three sessions). Then the reps to beat at the weight on screen, **At 87.5 kg: last 6, best 7 reps**, which follows the weight as you drag, swipe or tap − / +. **Try 90 kg +1 step** shows when you beat your reps last time (tap it to use it).
+- **The big weight.** Tap it to type any weight. Under it, two tiles: **Last** (your top set last session) and **Best** (your heaviest set ever, with its reps and date; tap either to see the last three sessions). Then the reps to beat at the weight on screen, **At 87.5 kg: last 6, best 7 reps**, which follows the weight as you drag, swipe or tap − / +. Under it, the template's **progression target** (tap it to use it): **Try 90 kg +1 step** when every set hit its reps last time, **Aim for 9 reps** (Double), **Back off to 70 kg** after 3 misses in a row at one weight. Barbell, machine, dumbbell and kettlebell exercises.
 - **The picture** shows how to load it: plates per side on the bar, the pin on a weight stack, the dumbbell, the band.
 - **Weight and Reps steppers**: tap − / + (hold to repeat). Dumbbells and kettlebells also have a swipe strip of your rack.
 - **Cable and stack machines**: the real stack, about ten plates round the pin, every plate labelled, with **last** and **best** beside their plates. Tap a plate or drag the pin; drag along the thin bar beside it to jump anywhere on the whole stack (up to 200 kg / 440 lb, change it in Equipment). **Fine tune − / +** under the stack adds 0.25 kg (0.5 lb) a tap, shown on the pin as **pin 7 +0.75**.
@@ -166,7 +168,8 @@ Each log type shows what it needs:
 <td width="50%" valign="top"><img src="docs/screenshots/dark-alarm.webp" alt="Rest over alarm" width="100%"></td>
 </tr></table>
 
-- Rest starts by itself when you log a set. The **Rest** button in the tab bar counts down; tap it for the big timer with **−15 s**, **+30 s** and **Skip**, and a preview of the next set.
+- Rest starts by itself when you log a set. The **Rest** button in the tab bar counts down; tap it for the big timer with **−15 s**, **+30 s** and **Skip**, and a preview of the next set (**Up next**).
+- After the last set of an exercise, the summary stays up while you rest; when rest ends (slide to lift, or **Skip**), LIFT moves on to the next exercise that still has sets. After a set it always goes to the next one, never back to an earlier set you skipped.
 - When the time is up, LIFT rings and vibrates and shows **Rest over** full screen. To get back to lifting, **slide the knob to the right**, or **press and hold** it, or press **Enter** on a keyboard. **+30 s more rest** snoozes.
 - If the phone was locked, the alarm says how long ago rest ended.
 - Rest length comes from Settings (one default, or per exercise: big lifts 2:30, compounds 2:00, isolation 1:30, bodyweight 1:00), and each exercise can have its own in exercise options. Drop sets have no rest.
@@ -197,14 +200,15 @@ Each log type shows what it needs:
 ### 6. Finish and save
 
 <table><tr>
-<td width="50%" valign="top"><img src="docs/screenshots/dark-finish.webp" alt="Workout finished" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/dark-finish.webp" alt="Workout finished: PRs, Next time targets and the start of the body map" width="100%"></td>
 <td valign="top">
 
 Open the overview and tap **Finish workout**. The summary shows:
 
 - **Time, sets and volume** (in tonnes).
 - **Personal records** you set, and what kind: heaviest weight, most reps at a weight, best single-set volume, longest hold.
-- **Muscles hit**: sets per muscle this session.
+- **Next time**: each exercise's target for next session and why, from your template's progression rule ("Every set hit 8. +1 step, back to 6 reps.").
+- **Muscles hit**: a body map of this session, green and deeper the more sets (tap a muscle for its sets), and the list of sets per muscle.
 - A **note** box for how it went.
 
 Tap **Save workout**. Planned sets you didn't log are left out. **Save as template** keeps this workout's exercises and set counts for next time; **Resume** goes back to logging.
@@ -245,14 +249,14 @@ The **Progress** tab charts one exercise at a time.
 ### 9. Stats
 
 <table><tr>
-<td width="50%" valign="top"><img src="docs/screenshots/dark-stats.webp" alt="Weekly stats" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/dark-stats.webp" alt="Weekly stats with the body map: yellow behind, red over, green in range" width="100%"></td>
 <td width="50%" valign="top"><img src="docs/screenshots/dark-trends.webp" alt="Trends and training calendar" width="100%"></td>
 </tr></table>
 
 The **Stats** tab shows one week at a time; use the arrows at the top to go back.
 
 - **Sessions, sets and volume** for the week.
-- **Muscle volume**: working sets per muscle against its range. Below the first number the muscle is behind, above the second it's too much. Secondary muscles count half a set. **edit ranges** changes them.
+- **Muscle volume**: a **body map** (front and back) and the list, working sets per muscle against its range. On the map, yellow is behind the range, red is over it, green is inside it (deeper green, more sets) and grey is no sets yet. Tap a muscle for its sets and range. Secondary muscles count half a set. **edit ranges** changes them.
 - **Balance**: push against pull, upper against lower.
 - **Trends** over 12 weeks: **Volume**, **Sessions** (against your target), **Top lifts** (estimated 1RM of your main lifts), **Time**, and **PRs** per month.
 - **Training calendar**: 12 weeks or month by month; darker means more sets. **Tap a day** to see what you did and open the workout.
@@ -260,7 +264,7 @@ The **Stats** tab shows one week at a time; use the arrows at the top to go back
 
 ### 10. Templates, favourites and your own exercises
 
-- **Templates** (bookmark icon on Home, or Manage templates): **+** makes a new one; add exercises, set **sets × target reps**, reorder, rename, delete. Any finished workout can become a template from its summary or from History.
+- **Templates** (bookmark icon on Home, or Manage templates): **+** makes a new one; add exercises, set **sets × target reps**, reorder, rename, delete. **Progression** picks how the weight moves: **Off** (no targets), **Linear** (the default: every set hits its reps and the weight goes up one step; miss 3 sessions in a row at one weight and it backs off about 10%) or **Double** (a rep range per exercise, **Fewest reps** to the top: one more rep each session at the same weight, and when every set reaches the top, +1 step and back to the fewest). Only sessions done under the same plan count towards a back-off; warm-ups, drop sets and extra sets never count. Any finished workout can become a template from its summary or from History.
 - **Favourites**: tap the **star** in the library or switch on **Favourite** in exercise options. Favourites come first in the library and appear as **Quick start** buttons on the start sheet.
 - **Your own exercise**: in the library type a name and tap **Create**, or tap **Can't find it?**. Pick **how it's logged** (one of the seven types), the **group** it sits in, the **main muscle** (counts for weekly volume) and **also works** (counts half). Options: one side at a time, a pair (one in each hand), log distance (carries), and a pinned note. Built-in exercises can be edited the same way, and **Reset to built-in** undoes it.
 
@@ -338,7 +342,7 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. To host it, upload these files to GitHub Pages or Cloudflare Pages. All paths are relative, so it also works from a sub-folder.
 
-After changing any file, bump `VERSION` in `sw.js` so installed copies pick up the update. `sh publish.sh` (which copies the app into `GitHub/lift/`) refuses to run if you forgot, or if any test fails; `SKIP_E2E=1` skips only the browser scenarios.
+After changing any file, bump `VERSION` in `sw.js` so installed copies pick up the update. `sh publish.sh` (which copies the app into `GitHub/lift/`) refuses to run if you forgot, if any test fails, or if a file the offline cache needs is missing from its list; `SKIP_E2E=1` skips only the browser scenarios. Settings › App shows the version a phone is running.
 
 To test, from the source folder (the tests are not part of the published app; Node 22+, and the browser tests also need Google Chrome and use made-up sample data):
 
@@ -365,13 +369,15 @@ sh tests/e2e/crawl-all.sh
 | `unslop.css`, `motion.css`, `theme.css` | Design polish, motion, and the dark palette |
 | `js/i18n.js` | Simplified Chinese: translates the screen as it renders |
 | `js/store.js` | All storage (localStorage, `lift2_` keys) |
-| `js/lift.js` | Logic: plate maths, PRs, volume, imports |
+| `js/lift.js` | Logic: plate maths, PRs, volume, progression rules, warm-ups, imports |
 | `js/ui-core.js`, `js/ui-log.js`, `js/ui-views.js` | Rendering, the Log screen, and every other screen |
 | `js/motion.js`, `js/unslop.js` | Transitions, feedback animations and loading states |
 | `data/exercises.js` | The built-in exercise library |
+| `data/body.js` | Body map shapes (front and back), from MuscleMap |
 | `sw.js`, `manifest.webmanifest` | Offline support and installation |
 
 ## Credits
 
 - Fonts: Manrope and Instrument Serif, both under the SIL Open Font License (see `fonts/OFL.txt`).
 - Plate colours follow Olympic competition bumper plates.
+- Body map shapes (`data/body.js`): [MuscleMap](https://github.com/melihcolpan/MuscleMap) by Melih Colpan, MIT License (the full notice is at the top of the file).

@@ -35,7 +35,9 @@ function planSets(e, n, reps) {
   }
   return out;
 }
-function makeItem(exId, n = 3, reps = 0, link = false) { const e = D.ex(exId); return {uid: Store.uid('i'), exId, link, targetReps: reps || 0, sets: planSets(e, n, reps)}; }
+function makeItem(exId, n = 3, reps = 0, link = false, plan = null) { const e = D.ex(exId); return {uid: Store.uid('i'), exId, link, targetReps: reps || 0, plan: plan || {rule: 'linear', sets: 0, reps: reps || 0}, sets: planSets(e, n, reps)}; }
+/* the plan an item is judged by (items from before 2.14 have none: linear, the reps it asked for) */
+const planFor = it => it.plan || {rule: 'linear', sets: 0, reps: it.targetReps || 0};
 
 /* ---------- session helpers ---------- */
 const curItem = s => s.items.find(i => i.uid === s.cur) || s.items[0];
@@ -52,7 +54,8 @@ function restFor(e, set) {
   return st.restPerExercise ? (e.rest != null ? e.rest : st.rest) : st.rest;
 }
 function startWorkout({title = 'Workout', templateId = null, items = []}) {
-  const s = {id: Store.uid('w'), title, templateId, date: today(), start: Date.now(), items: items.map(t => makeItem(t.exId, t.sets || 3, t.reps || 0, !!t.link)), rest: null, note: ''};
+  const tpl = templateId ? Store.get('templates', templateId) : null; /* 2.14: the template's progression rule rides on each item */
+  const s = {id: Store.uid('w'), title, templateId, date: today(), start: Date.now(), items: items.map(t => makeItem(t.exId, t.sets || 3, t.reps || 0, !!t.link, tpl ? L.planOf(tpl.rule, t) : null)), rest: null, note: ''};
   s.cur = s.items.length ? s.items[0].uid : null;
   if (templateId) { const t = Store.get('templates', templateId); if (t) Store.put('templates', Object.assign({}, t, {lastUsed: Date.now()})); }
   D.saveSession(s); wake(); nav('log');
@@ -219,8 +222,14 @@ function hintsRow(s, it, e, c) {
   const anyDone = it.sets.some(x => x.done), workDone = it.sets.some(x => x.done && x.type !== 'warmup');
   let pill = '';
   if (!workDone && !it.sugApplied && c.type === 'working') {
-    const last = D.lastOf(e.id), sug = last ? L.suggestion(e, last.sets, it.targetReps, st) : null;
-    if (sug && c.kg <= sug.from) out.push(`<button class="hint up" data-act="applySug" data-kg="${sug.kg}">${ic('up', 'sm')}Try ${fmt(sug.kg)} kg<small>+1 step</small></button>`);
+    const t = L.nextTarget(e, D.historyOf(e.id), planFor(it), st);
+    if (t && t.kind !== 'top' && (Math.abs((+c.kg || 0) - t.kg) > 1e-6 || (t.reps && L.setReps(c, e) !== t.reps))) {
+      const a = `data-act="applySug" data-kg="${t.kg}" data-reps="${t.reps || ''}"`;
+      if (t.kind === 'up') out.push(`<button class="hint up" ${a}>${ic('up', 'sm')}Try ${fmt(t.kg)} kg<small>+1 step</small></button>`);
+      else if (t.kind === 'deload') out.push(`<button class="hint" ${a}>${ic('down', 'sm')}Back off to ${fmt(t.kg)} kg<small>about 10% lighter</small></button>`);
+      else if (t.rule === 'double' && Math.abs((+c.kg || 0) - t.kg) < 1e-6) out.push(`<button class="hint" ${a}>${ic('repeat', 'sm')}Aim for ${t.reps} reps<small>same weight</small></button>`);
+      else out.push(`<button class="hint" ${a}>${ic('repeat', 'sm')}Use ${fmt(t.kg)} kg × ${t.reps}<small>same as last time</small></button>`);
+    }
   }
   if (['barbell', 'machine'].includes(e.logType) && st.warmups !== 'off' && !anyDone && !it.sets.some(x => x.type === 'warmup') && c.type !== 'warmup' && L.warmups(e, c.kg, st).length) out.push(`<button class="hint" data-act="addWarm">${ic('plus', 'sm')}Add warm-ups</button>`);
   if (c.type === 'drop') { const prev = it.sets.slice(0, it.sets.indexOf(c)).filter(x => x.done).pop(); if (prev) pill = `<div class="delta"><span class="n">${signed(c.kg - prev.kg)} kg, ${st.drop}% drop</span></div>`; }
@@ -383,7 +392,7 @@ A.stype = d => withCur((c, e, it, s, i) => {
   } else if (c.type === 'drop' && c.inserted) { it.sets.splice(i, 1); it.si = null; }
   else c.type = t;
 });
-A.applySug = d => withCur((c, e, it) => { const kg = +d.kg; it.sets.forEach(x => { if (!x.done && x.type === 'working' && (+x.kg || 0) < kg) x.kg = kg; }); it.sugApplied = true; });
+A.applySug = d => withCur((c, e, it) => { const kg = +d.kg, reps = +d.reps || 0; it.sets.forEach(x => { if (x.done || x.type !== 'working') return; x.kg = kg; if (reps) { if (e.unilateral) { x.l = reps; x.r = reps; } else x.reps = reps; } }); it.sugApplied = true; });
 A.addWarm = () => withCur((c, e, it, s, i) => { const w = L.warmups(e, c.kg, D.settings()).map(x => Object.assign(blankSet(e), x)); it.sets.splice(i, 0, ...w); it.si = i; });
 A.tile = d => {
   if (Date.now() < LP_UNTIL) return;
@@ -728,7 +737,7 @@ A.libPick = d => {
     const s = D.session();
     if (!s) { closeSheet(); return; }
     const cur = curItem(s), i = cur ? s.items.indexOf(cur) : -1;
-    if (m === 'swap' && cur && !cur.sets.some(x => x.done)) { const n = cur.sets.filter(x => x.type !== 'warmup').length || 3; Object.assign(cur, makeItem(id, n, cur.targetReps), {uid: cur.uid, link: cur.link}); }
+    if (m === 'swap' && cur && !cur.sets.some(x => x.done)) { const n = cur.sets.filter(x => x.type !== 'warmup').length || 3; Object.assign(cur, makeItem(id, n, cur.targetReps, false, cur.plan), {uid: cur.uid, link: cur.link}); }
     else { const it = makeItem(id, 3, 0); s.items.splice(i + 1, 0, it); s.cur = it.uid; }
     D.saveSession(s); S.sheet = null; history.state && history.state.s ? history.back() : renderSheet();
     setTimeout(() => { render(); window.scrollTo(0, 0); }, 30);
@@ -755,20 +764,22 @@ VIEWS.finish = {dock: false, render() {
   const skipped = s.items.reduce((n, it) => n + it.sets.filter(x => !x.done && !x.extra && x.type !== 'warmup').length, 0);
   const ms = L.muscleSets([w], id => D.ex(id));
   const hit = Object.entries(ms).filter(([m]) => m !== 'cardio').sort((a, b) => b[1] - a[1]);
+  const nexts = s.items.map(it => { const e = D.ex(it.exId), done = it.sets.filter(x => x.done); if (!done.length) return null; const t = L.nextTarget(e, [{it, sets: done}].concat(D.historyOf(e.id)), planFor(it), st); return t && {e, t}; }).filter(Boolean);
   const first = s.title.trim() || 'Workout';
   return `<div class="hd"><button class="rb" data-act="back" aria-label="Back to logging">${ic('back')}</button>${prs.length ? `<span class="tag" style="font-size:12px;padding:5px 10px">${plural(prs.length, 'PR')}</span>` : ''}</div>
     <div class="fin"><p class="lbl" style="margin-top:18px">${esc(dLong(s.date))}</p><h3>${esc(first)}, done.</h3></div>
     <div class="stat3"><div class="card"><div class="lbl">Time</div><b class="serif">${sum.min}<small> min</small></b></div><div class="card"><div class="lbl">Sets</div><b class="serif">${sum.sets}</b></div><div class="card"><div class="lbl">Volume</div><b class="serif">${bigW(sum.vol)}</b></div></div>
     ${skipped ? `<p class="lede" style="margin-top:10px">${plural(skipped, 'planned set')} not logged ${skipped === 1 ? 'is' : 'are'} left out.</p>` : ''}
     ${prs.length ? `<div class="sec"><h5>Personal records</h5></div><div class="card list">${prs.map(p => `<div class="row"><div class="addb okm">${ic('trophy', 'sm')}</div><div class="grow"><b>${esc(p.e.name)} ${setShort(p.x, p.e)}</b><small>${L.PR_LABEL[p.t[0]]}${['barbell', 'rack', 'machine'].includes(p.e.logType) && p.x.reps ? `, est. 1RM ${fmt(L.roundTo(L.e1rm(p.x.kg, p.x.reps, st.formula), st.steps.round))} kg` : ''}</small></div></div>`).join('')}</div>` : ''}
-    ${hit.length ? `<div class="sec"><h5>Muscles hit</h5><span>sets this session</span></div><div class="card list">${hit.slice(0, 8).map(([m, n]) => mrow(m, n, st.ranges[m])).join('')}</div>` : ''}
+    ${nexts.length ? `<div class="sec"><h5>Next time</h5><span>from this session</span></div><div class="card list" data-next>${nexts.map(({e, t}) => `<div class="row"><div class="addb ${t.kind === 'up' ? 'okm' : ''}">${ic(t.kind === 'up' ? 'up' : t.kind === 'deload' ? 'down' : 'repeat', 'sm')}</div><div class="grow"><b>${esc(e.name)}</b><small>${esc(L.whyText(t.why))}</small></div><b class="nxt">${fmt(t.kg)} kg × ${t.reps}</b></div>`).join('')}</div>` : ''}
+    ${hit.length ? `<div class="sec"><h5>Muscles hit</h5><span>sets this session</span></div>${bodyMap('session', Object.fromEntries(hit))}<div class="card list" style="margin-top:10px">${hit.slice(0, 8).map(([m, n]) => mrow(m, n)).join('')}</div>` : ''}
     <label class="card fld" style="margin-top:10px"><small>Note</small><textarea data-in="wnote" rows="2" placeholder="Add a note about this session…">${esc(s.note || '')}</textarea></label>
     <div style="margin-top:16px"><button class="btn" data-act="saveWorkout">${ic('check')}Save workout</button></div>
     <div class="btns"><button class="btn2" data-act="sessToTpl">${ic('book', 'sm')}Save as template</button><button class="btn2" data-act="back">Resume</button></div>`;
 }};
 A.saveWorkout = () => {
   const s = D.session(); if (!s) return;
-  const items = s.items.map(it => ({uid: it.uid, exId: it.exId, link: !!it.link, sets: it.sets.filter(x => x.done).map(x => { const y = Object.assign({}, x); delete y.extra; delete y.inserted; return y; })})).filter(it => it.sets.length);
+  const items = s.items.map(it => ({uid: it.uid, exId: it.exId, link: !!it.link, ...(it.plan ? {plan: it.plan} : {}), sets: it.sets.filter(x => x.done).map(x => { const y = Object.assign({}, x); delete y.extra; delete y.inserted; return y; })})).filter(it => it.sets.length);
   const skipped = s.items.reduce((n, it) => n + it.sets.filter(x => !x.done && !x.extra && x.type !== 'warmup').length, 0);
   const lastTs = Math.max(s.start, ...s.items.flatMap(it => it.sets.filter(x => x.done).map(x => x.ts || 0)));
   const w = {id: s.id, date: s.date, title: s.title || 'Workout', note: s.note || '', start: s.start, end: Math.max(lastTs, Math.min(Date.now(), lastTs + 15 * 60000)), items, skipped, templateId: s.templateId || null, bw: D.latestBw()};

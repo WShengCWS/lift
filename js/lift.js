@@ -350,22 +350,103 @@ function weekWorkouts(workouts, weekStart) { const end = addDays(weekStart, 7); 
 /* ---------- suggestion: "try +1 step" when every target rep was hit last time ---------- */
 function suggestion(e, lastSets, targetReps, st) {
   const work = (lastSets || []).filter(s => isReal(s) && (s.type || 'working') === 'working');
-  if (!work.length || !['barbell', 'rack', 'machine'].includes(e.logType)) return null;
+  if (!work.length || !PROG_TYPES.includes(e.logType)) return null;
   const top = Math.max(...work.map(s => +s.kg || 0));
   const target = targetReps || setReps(work[0], e);
   const atTop = work.filter(s => (+s.kg || 0) === top);
   if (!target || !atTop.every(s => setReps(s, e) >= target)) return null;
-  let next;
-  if (e.variant === 'kettlebell') { next = st.kettlebells.filter(k => k > top).sort((a, b) => a - b)[0]; if (!next) return null; }
-  else {
-    /* the next weight the gym can make above last time's top set (a converted 192.9 lb top set suggests 195, not 197.9) */
-    const step = stepFor(e, st), grid = e.logType === 'barbell' || e.variant === 'dumbbell' || (e.logType === 'machine' && machineFor(e, st).kind === 'plates');
-    if (grid) { const min = e.variant === 'dumbbell' ? st.dbMin : minFor(e, st), k = (top - min) / step; next = +(min + (Math.abs(k - Math.round(k)) > 1e-6 ? Math.ceil(k) : Math.round(k) + 1) * step).toFixed(2); }
-    else next = +(top + step).toFixed(2);
-  }
-  if (e.variant === 'dumbbell' && next > st.dbMax) return null;
-  return {from: top, kg: next, reps: target};
+  const next = stepUp(e, top, st);
+  return next == null ? null : {from: top, kg: next, reps: target};
 }
+
+/* ---------- progression rules (2.14, owner 2026-12-01) ----------
+   A template picks a rule: off, linear (every set hits its reps: +1 step; 3 misses in a row at one weight: back off ~10%)
+   or double (a rep range: one more rep each session; every set at the top: +1 step, reps back to the bottom).
+   Nothing is stored: the next target is worked out from the history every time, so fixing a mistyped set fixes the target.
+   A session is judged by its planned working sets only; warm-ups, drop sets and extra sets do not count, fewer sets is a miss. */
+const PROG_TYPES = ['barbell', 'rack', 'machine'];
+const RULES = ['off', 'linear', 'double'];
+const DELOAD_AFTER = 3, DELOAD_TO = 0.9;
+const progressable = e => !!e && PROG_TYPES.includes(e.logType) && !e.distance;
+/* the next weight the gym can make above `kg`, or null at the top of the rack / stack */
+function stepUp(e, kg, st) {
+  if (e.variant === 'kettlebell') { const n = st.kettlebells.filter(k => k > kg).sort((a, b) => a - b)[0]; return n == null ? null : n; }
+  const step = stepFor(e, st), m = machineFor(e, st), grid = e.logType === 'barbell' || e.variant === 'dumbbell' || (m && m.kind === 'plates');
+  let next;
+  /* on the grid: a converted 192.9 lb set goes to 195, not 197.9 */
+  if (grid) { const min = e.variant === 'dumbbell' ? st.dbMin : minFor(e, st), k = (kg - min) / step; next = +(min + (Math.abs(k - Math.round(k)) > 1e-6 ? Math.ceil(k) : Math.round(k) + 1) * step).toFixed(2); }
+  else next = +(kg + step).toFixed(2);
+  if (e.variant === 'dumbbell' && next > st.dbMax + 1e-9) return null;
+  if (m && m.kind !== 'plates' && next > stackFor(e, st).top + 1e-9) return null;
+  return next;
+}
+/* about 10% lighter, rounded down to something you can load; null when nothing lighter fits */
+function backOff(e, kg, st) {
+  const t = kg * DELOAD_TO, step = stepFor(e, st);
+  let w;
+  if (e.variant === 'kettlebell') { const ks = st.kettlebells.filter(k => k < kg).sort((a, b) => b - a); w = ks.find(k => k <= t + 1e-9); if (w == null) w = ks[0]; }
+  else if (e.variant === 'dumbbell') w = Math.max(st.dbMin, +(st.dbMin + roundTo(t - st.dbMin, step, 'down')).toFixed(2));
+  else { const m = machineFor(e, st), min = m && m.kind !== 'plates' ? step : minFor(e, st); w = Math.max(min, +(min + roundTo(t - min, step, 'down')).toFixed(2)); if (w >= kg) w = +(kg - step).toFixed(2); if (w < min) w = null; }
+  return w == null || !(w < kg) ? null : w;
+}
+/* what a template item asks for: rule, sets, reps (the top of the range under double) and repsMin */
+function planOf(rule, item) {
+  const r = RULES.includes(rule) ? rule : 'linear', reps = +(item && item.reps) || 0;
+  const p = {rule: r, sets: +(item && item.sets) || 0, reps};
+  if (r === 'double' && reps > 1) p.repsMin = Math.min(reps - 1, Math.max(1, +(item && item.repsMin) || (reps >= 10 ? reps - 4 : reps >= 6 ? reps - 2 : reps - 1)));
+  return p;
+}
+/* one past session, judged against its own plan (or `fallback`, the current plan, for sessions saved before 2.14) */
+function readSession(e, entry, fallback) {
+  const plan = (entry.it && entry.it.plan) || fallback || {};
+  const work = (entry.sets || []).filter(s => s.done && (s.type === 'working' || s.type === 'failure' || !s.type));
+  const planned = plan.sets || work.length, judged = work.slice(0, Math.max(1, planned));
+  const weight = judged.length ? Math.max(...judged.map(s => +s.kg || 0)) : 0;
+  const reps = judged.map(s => (+s.kg || 0) >= weight - 1e-6 ? setReps(s, e) : 0); /* a set taken lighter did not hit the target */
+  const goal = plan.reps || (judged.length ? setReps(judged[0], e) : 0);
+  const low = reps.length ? Math.min(...reps) : 0, enough = work.length >= planned;
+  return {plan, own: !!(entry.it && entry.it.plan), weight, reps, low, goal, enough, ok: goal > 0 && enough && reps.length > 0 && low >= goal};
+}
+/* the next target for one exercise. history: newest first, [{it, sets}] (D.historyOf); plan: the current plan (planOf).
+   Returns {rule, kind: up | hold | deload | top, kg, reps, why: [text, ...numbers]} or null. */
+function nextTarget(e, history, plan, st) {
+  if (!progressable(e) || !plan || plan.rule === 'off' || !history || !history.length) return null;
+  const rule = plan.rule === 'double' && plan.repsMin ? 'double' : 'linear';
+  const ss = history.map(h => readSession(e, h, plan)).filter(x => x.weight > 0);
+  if (!ss.length) return null;
+  const last = ss[0], w = last.weight;
+  const top = rule === 'double' ? plan.reps : (plan.reps || last.goal), bottom = rule === 'double' ? plan.repsMin : top;
+  const hit = rule === 'double' ? last.enough && last.reps.length > 0 && last.low >= top : last.ok;
+  const out = (kind, kg, reps, why) => ({rule, kind, kg, reps, why, from: w});
+  if (hit) {
+    const up = stepUp(e, w, st);
+    if (up == null) return out('top', w, top, [e.variant === 'dumbbell' ? 'That is your heaviest dumbbell. Same weight.' : e.variant === 'kettlebell' ? 'That is your heaviest kettlebell. Same weight.' : 'That is the top of the stack. Same weight.']);
+    return rule === 'double' ? out('up', up, bottom, ['Every set hit {0}. +1 step, back to {1} reps.', top, bottom]) : out('up', up, top, ['Every set hit {0}. +1 step.', top]);
+  }
+  /* misses in a row at this weight; under double, beating the best low of this run counts as progress, not a miss */
+  let stalls = 0;
+  for (let i = 0; i < ss.length; i++) {
+    const x = ss[i];
+    if (x.weight !== w) break;
+    /* only sessions done under this same plan count towards a back-off: misses against an older plan, or from before 2.14, say nothing about this one */
+    if (i > 0 && (!x.own || !samePlan(x.plan, plan))) break;
+    if (rule === 'double') {
+      if (x.enough && x.low >= top) break;
+      const run = []; for (let j = i + 1; j < ss.length && ss[j].weight === w; j++) run.push(ss[j].low); /* this run only: rebuilding after a back-off is not held to the old numbers */
+      if (x.enough && run.length && x.low > Math.max(...run)) break;
+    }
+    else if (x.ok) break;
+    stalls++;
+  }
+  if (stalls >= DELOAD_AFTER) {
+    const down = backOff(e, w, st);
+    if (down != null) return out('deload', down, bottom, ['Missed {0} sessions in a row at this weight. Back off and build up again.', stalls]);
+  }
+  if (rule === 'double') { const aim = Math.min(top, Math.max(bottom, last.low + 1)); return out('hold', w, aim, ['Same weight, aim for {0} reps in every set.', aim]); }
+  return out('hold', w, top, ['Not every set hit {0}. Same weight, miss {1} of {2}.', top, Math.min(stalls, DELOAD_AFTER), DELOAD_AFTER]);
+}
+const samePlan = (a, b) => !!a && !!b && a.rule === b.rule && (+a.reps || 0) === (+b.reps || 0) && (+a.repsMin || 0) === (+b.repsMin || 0) && (+a.sets || 0) === (+b.sets || 0);
+const whyText = why => why ? why[0].replace(/\{(\d)\}/g, (m, i) => String(why[+i + 1])) : '';
 
 /* ---------- cardio ---------- */
 const KCAL_PER_MIN = {run: 10.5, walk: 6, bike: 9, row: 11, ski: 12, stairs: 11, elliptical: 9, rope: 12};
@@ -652,7 +733,7 @@ const api = {parseGarmin, garminWorkouts, csvRows, EX, CARDIO, PLATE_COLORS, ALL
   defaultSettings, mergeSettings, fmt, fmtThousands, mmss, localDate, parseDate, addDays, daysBetween, weekStartOf, isoWeek, roundTo, byDate,
   pairDefault, defaultRest, resolveExercise, inferStep, plateSet, splitPlates, barFor, machineFor, stepFor, stackSpec, stackFor, minFor, dumbbellRange, snapWeight,
   isReal, hasData, setReps, setTotalReps, setWeight, setVolume, e1rm, warmups, dropWeight, computePRs, betterSet, topSet, exerciseBests, workoutSummary, muscleSets, weekWorkouts,
-  suggestion, cardioFields, cardioDerived, normName, matchOldName, oldToType, planOldImport, convertOldImport, fitEquipment, starterTemplates, OLD_DEFAULTS};
+  suggestion, stepUp, backOff, planOf, readSession, nextTarget, whyText, RULES, progressable, cardioFields, cardioDerived, normName, matchOldName, oldToType, planOldImport, convertOldImport, fitEquipment, starterTemplates, OLD_DEFAULTS};
 root.L = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
