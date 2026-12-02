@@ -262,15 +262,15 @@ html[data-theme=dark] .delta span{color:var(--on-ok)}
 /* welcome */
 .win{min-height:calc(100dvh - env(safe-area-inset-top) - 60px);display:flex;flex-direction:column;padding-top:20px}
 .kick{font-size:12px;font-weight:800;color:var(--soft)}
-.wwords{margin-top:40px}.wwords>div{font-family:var(--font-display);font-size:84px;line-height:.92;letter-spacing:-2px}
-.wwords>div:nth-child(2){padding-left:44px;color:var(--soft)}
-.wrot{position:relative;height:80px;overflow:hidden;padding-left:88px}
-.wrot span{position:absolute;left:88px;top:0;opacity:0}.wrot span:first-child{opacity:1}
+.wwords{margin-top:40px}.wwords>div{font-family:var(--font-display);font-size:min(84px,20.5vw);line-height:.92;letter-spacing:-2px}
+.wwords>div:nth-child(2){padding-left:.52em;color:var(--soft)}
+.wrot{position:relative;height:.95em;overflow:hidden;padding-left:1.05em}
+.wrot span{position:absolute;left:1.05em;top:0;opacity:0}.wrot span:first-child{opacity:1}
 @media (prefers-reduced-motion:no-preference){.wrot span{animation:wrot 8s infinite}.wrot span:nth-child(2){animation-delay:2s}.wrot span:nth-child(3){animation-delay:4s}.wrot span:nth-child(4){animation-delay:6s}.wrot span:first-child{opacity:0}}
 @keyframes wrot{0%{opacity:0;transform:translateY(40px)}5%,22%{opacity:1;transform:none}27%,100%{opacity:0;transform:translateY(-40px)}}
 .wlede{font-size:16px;font-weight:600;color:var(--soft);margin-top:26px;line-height:1.5;max-width:300px}
 .wchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.wchips span{padding:9px 13px;border-radius:16px;background:var(--glass);border:1px solid var(--edge);font-size:13px;font-weight:700}
-.wghost{all:unset;cursor:pointer;display:block;text-align:center;font-size:14px;font-weight:700;color:var(--soft);margin:14px auto 0;padding:8px}.wghost u{color:var(--ink)}
+.wghost{all:unset;cursor:pointer;display:block;text-align:center;font-size:14px;font-weight:700;color:var(--ink);margin:14px auto 0;padding:8px}.wghost u{color:var(--ink)}
 .fld{display:block;margin-top:12px;padding:10px 16px}.fld small{display:block;font-size:11px;font-weight:800;color:var(--soft)}.fld input,.fld textarea{all:unset;display:block;width:100%;font-size:18px;font-weight:800;margin-top:2px;color:var(--ink)}
 .fld textarea{font-size:15px;font-weight:600;min-height:60px;white-space:pre-wrap}
 .fld input::placeholder,.fld textarea::placeholder{color:var(--soft);font-weight:600}

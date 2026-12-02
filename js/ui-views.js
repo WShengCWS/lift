@@ -117,7 +117,7 @@ function homeFirst() {
     <div class="two"><div class="card mini"><div class="lbl">Streak</div><b class="serif">0 <small>weeks</small></b><div class="dots">${'<i></i>'.repeat(8)}</div></div>
     <div class="card mini"><div class="lbl">This week</div><b class="serif">0<small> / ${st.weeklyTarget} sessions</small></b><div class="days">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = L.addDays(wk, i); return `<span>${I18N.wdLetter(L.parseDate(d).getDay())}<em class="${d === t ? 't' : ''}"></em></span>`; }).join('')}</div></div></div>
     <div class="sec"><h5>Muscle volume</h5><span>fills in as you log</span></div><div class="card list mv0">${MUSCLE_ORDER.filter(m => st.ranges[m]).map(m => mrow(m, 0, st.ranges[m])).join('')}</div>
-    <p class="lede" style="margin:8px 4px 0">The green band is each muscle's weekly target range. Change the ranges in Settings.</p>`;
+    <p class="lede" style="margin:8px 4px 0">The blue band is each muscle's weekly target range. Change the ranges in Settings.</p>`;
 }
 A.home0 = d => { HOME0 = d.id; render(); };
 
@@ -644,7 +644,7 @@ VIEWS.setup = {dock: false, render() {
   const st = D.settings();
   if (!SETUP) SETUP = {name: st.name, bw: st.bw, bar: st.bar, theme: st.theme};
   WI.bw = SETUP.bw;
-  return `<div class="hd"><button class="rb" data-act="back" aria-label="Back">${ic('back')}</button></div><h3 class="ptl">Quick setup</h3><p class="lede">Three things, then you're lifting. All of it can change later in Settings.</p>
+  return `<div class="hd"><button class="rb" data-act="back" aria-label="Back">${ic('back')}</button></div><h3 class="ptl">Quick setup</h3><p class="lede">A few things, then you're lifting. All of it can change later in Settings.</p>
   <label class="card fld"><small>Your name (for home)</small><input data-in="suname" value="${esc(SETUP.name)}" maxlength="30" placeholder="optional" autocomplete="given-name"></label>
   <div class="card" style="margin-top:12px;padding:14px 16px 10px"><div class="hd"><div><b style="font-size:15px;font-weight:800" data-body>Bodyweight</b><p>for pull-ups, dips and push-ups</p></div><b class="serif" style="font-size:40px" data-wv>${(+SETUP.bw).toFixed(1)}<small style="font-family:Manrope;font-size:13px;color:var(--soft)"> kg</small></b></div>${strip('su', range(...L.U(st).bwRange), +SETUP.bw, v => fmt(v), 'small', 'Bodyweight')}</div>
   <div class="card list" style="margin-top:12px">${sr('Weight unit', segb('suUnit', [['kg', 'kg'], ['lb', 'lb']], L.unitOf(st)))}${sr('Bar weight', segb('suBar', L.unitOf(st) === 'lb' ? [[45, '45'], [35, '35']] : [[20, '20'], [15, '15']], SETUP.bar), 'Your usual Olympic bar, kg')}${sr('Theme', segb('suTheme', [['light', 'Light'], ['dark', 'Dark'], ['device', 'Device']], SETUP.theme))}${sr('Language', segb('lang', [['en', 'English'], ['zh', '简体中文']], st.lang))}${sr('Distance', segb('unitD', [['km', 'km'], ['mi', 'mi']], L.distUnit(st)))}</div>

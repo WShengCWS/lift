@@ -68,6 +68,7 @@ html[data-theme=device] #toast button{background:color-mix(in srgb,var(--bg-flat
 .tab,.restb{background:var(--dock-bg);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-color:var(--edge);box-shadow:0 12px 30px -12px var(--shadow)}
 .tab button.on{background:var(--glass-hi)}
 #dock:before{content:"";position:absolute;left:0;right:0;bottom:calc(-18px - env(safe-area-inset-bottom));height:calc(env(safe-area-inset-bottom) + 118px);background:linear-gradient(to bottom,transparent 0%,color-mix(in srgb,var(--dock-fade) 85%,transparent) 45%,var(--dock-fade) 80%);pointer-events:none;z-index:-1}
+#dock:empty:before{display:none} /* 2.16.1: no tab bar (Welcome, Quick setup, Settings), no fade over the last buttons */
 #view{padding-bottom:calc(env(safe-area-inset-bottom) + 140px)}
 
 /* ---- small phones: dock always fits, steppers never cover their numbers ---- */
