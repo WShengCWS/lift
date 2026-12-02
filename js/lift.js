@@ -347,18 +347,6 @@ function muscleSets(workouts, exOf) {
 }
 function weekWorkouts(workouts, weekStart) { const end = addDays(weekStart, 7); return workouts.filter(w => w.date >= weekStart && w.date < end); }
 
-/* ---------- suggestion: "try +1 step" when every target rep was hit last time ---------- */
-function suggestion(e, lastSets, targetReps, st) {
-  const work = (lastSets || []).filter(s => isReal(s) && (s.type || 'working') === 'working');
-  if (!work.length || !PROG_TYPES.includes(e.logType)) return null;
-  const top = Math.max(...work.map(s => +s.kg || 0));
-  const target = targetReps || setReps(work[0], e);
-  const atTop = work.filter(s => (+s.kg || 0) === top);
-  if (!target || !atTop.every(s => setReps(s, e) >= target)) return null;
-  const next = stepUp(e, top, st);
-  return next == null ? null : {from: top, kg: next, reps: target};
-}
-
 /* ---------- progression rules (2.14, owner 2026-12-01) ----------
    A template picks a rule: off, linear (every set hits its reps: +1 step; 3 misses in a row at one weight: back off ~10%)
    or double (a rep range: one more rep each session; every set at the top: +1 step, reps back to the bottom).
@@ -703,7 +691,7 @@ function garminWorkouts(plan, distUnitOfFile = 'km') {
    default (a 20 kg bar is a 45 lb bar, not 44.1), anything the owner changed is converted and rounded */
 function convertUnits(d, from, to) {
   if (from === to) return d;
-  const f = to === 'lb' ? 1 / LB : LB, w = v => (v == null || v === '' || isNaN(v)) ? v : +(+v * f).toFixed(1);
+  const f = to === 'lb' ? 1 / LB : LB, w = v => (v == null || v === '' || isNaN(v)) ? v : to === 'kg' ? Math.round(+v * f * 20) / 20 : +(+v * f).toFixed(1); /* kg to 0.05, so 61.25 kg -> lb -> kg comes back 61.25 */
   const set = x => { const y = Object.assign({}, x); for (const k of ['kg', 'add', 'bandKg', 'bw']) if (y[k] != null && y[k] !== '') y[k] = w(y[k]); return y; };
   const items = its => (its || []).map(it => Object.assign({}, it, {sets: (it.sets || []).map(set)}));
   const out = Object.assign({}, d);
@@ -733,7 +721,7 @@ const api = {parseGarmin, garminWorkouts, csvRows, EX, CARDIO, PLATE_COLORS, ALL
   defaultSettings, mergeSettings, fmt, fmtThousands, mmss, localDate, parseDate, addDays, daysBetween, weekStartOf, isoWeek, roundTo, byDate,
   pairDefault, defaultRest, resolveExercise, inferStep, plateSet, splitPlates, barFor, machineFor, stepFor, stackSpec, stackFor, minFor, dumbbellRange, snapWeight,
   isReal, hasData, setReps, setTotalReps, setWeight, setVolume, e1rm, warmups, dropWeight, computePRs, betterSet, topSet, exerciseBests, workoutSummary, muscleSets, weekWorkouts,
-  suggestion, stepUp, backOff, planOf, readSession, nextTarget, whyText, RULES, progressable, cardioFields, cardioDerived, normName, matchOldName, oldToType, planOldImport, convertOldImport, fitEquipment, starterTemplates, OLD_DEFAULTS};
+  stepUp, backOff, planOf, readSession, nextTarget, whyText, RULES, progressable, cardioFields, cardioDerived, normName, matchOldName, oldToType, planOldImport, convertOldImport, fitEquipment, starterTemplates, OLD_DEFAULTS};
 root.L = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

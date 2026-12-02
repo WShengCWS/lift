@@ -46,8 +46,8 @@ const Store = {
     rec = Object.assign({}, rec, {id: rec.id || uid(col.slice(0, 2)), updatedAt: now()});
     const i = arr.findIndex(r => r && r.id === rec.id);
     if (i < 0) arr.push(rec); else arr[i] = rec;
-    write(col); outbox(col, rec.id); emit(col);
-    return rec;
+    const ok = write(col); outbox(col, rec.id); emit(col);
+    return ok ? rec : null; /* null: kept in memory only, not saved on the phone (storage full) */
   },
   remove(col, id) {
     const arr = read(col, []);

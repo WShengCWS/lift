@@ -11,6 +11,14 @@ Works offline, installs on your phone and keeps your data on your device. In Eng
 
 </div>
 
+## See it in 30 seconds
+
+<!-- To play it right here: edit this file on github.com, drag docs/film/LIFT-film.mp4 into the editor, and put the
+     github.com/user-attachments/... line GitHub adds in place of the link below. -->
+<a href="docs/film/LIFT-film.mp4"><img src="docs/film/poster.webp" alt="The LIFT film: plates load onto a bar, then the app logs a bench press set, rests, suggests next time's weight and shows the body map" width="100%"></a>
+
+A 32-second film of LIFT in use, with sound: plates loading on the beat, a set logged in one tap, rest, the Next time card, the body map, and English and 中文. Made with the sample lifter Sam.
+
 ## Contents
 
 - [What it does](#what-it-does)
@@ -82,7 +90,7 @@ LIFT is a web app you install from the browser. Nothing goes through an app stor
 
 The first time you open LIFT you see the welcome screen.
 
-- **Set up in 20 seconds** asks for three things: your name (shown on Home), your **bodyweight** (used for pull-ups, dips and push-ups) and your usual **bar weight** (20 or 15 kg). You can also pick the theme and the **language** (English or 简体中文) here.
+- **Set up in 20 seconds** asks for a few things: your name (shown on Home), your **bodyweight** (used for pull-ups, dips and push-ups), **kg or lb**, your usual **bar weight** (20 or 15 kg), the theme, the **language** (English or 简体中文) and **km or mi**. All of it can change later in Settings.
 - **Have a backup? Import it** brings in a LIFT 2 backup file, or old LIFT 5 data found on this phone. See [Backups](#12-backups-and-moving-phones).
 
 Everything you pick here can be changed later in Settings.
@@ -102,7 +110,7 @@ Home is the **Log** tab when no workout is running. From top to bottom:
 - **The focus card** names the muscles that are behind on this week's sets and offers the template that trains them most: tap **Start Leg Day** (for example). Below it: **Repeat last** and **Empty workout**.
 - **Streak**: weeks in a row you hit your weekly target. **This week**: sessions so far against the target, with a dot per day.
 - **Weekly weigh-in**: once a week a strip appears; swipe to your weight and tap **Log**. After that the card shows the change against last week; tap it for the chart.
-- **Muscle volume**: working sets per muscle this week. The green band is the target range (Settings › Training).
+- **Muscle volume**: working sets per muscle this week. The blue band is the target range (Settings › Training).
 - **Latest PR** and **Slipping** (lifts you haven't done for a while) when there is something to show.
 - Top right: the **bookmark** opens Templates, the **gear** opens Settings.
 

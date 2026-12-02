@@ -594,7 +594,7 @@ function saveTemplateFrom(name, items) {
   /* never overwrite: a name already in use gets " (2)", " (3)" … */
   const taken = new Set(D.templates().map(t => t.name.toLowerCase()));
   let nm = String(name || 'Workout'), k = 1; while (taken.has(nm.toLowerCase())) nm = `${name} (${++k})`;
-  const t = Store.put('templates', {id: Store.uid('tpl'), name: nm, items, lastUsed: Date.now()});
+  const t = Store.put('templates', {id: Store.uid('tpl'), name: nm, items, lastUsed: Date.now()}); if (!t) return;
   toast(`Saved template "${t.name}"`);
 }
 
@@ -783,7 +783,7 @@ A.saveWorkout = () => {
   const skipped = s.items.reduce((n, it) => n + it.sets.filter(x => !x.done && !x.extra && x.type !== 'warmup').length, 0);
   const lastTs = Math.max(s.start, ...s.items.flatMap(it => it.sets.filter(x => x.done).map(x => x.ts || 0)));
   const w = {id: s.id, date: s.date, title: s.title || 'Workout', note: s.note || '', start: s.start, end: Math.max(lastTs, Math.min(Date.now(), lastTs + 15 * 60000)), items, skipped, templateId: s.templateId || null, bw: D.latestBw()};
-  Store.put('workouts', w);
+  if (!Store.put('workouts', w)) return; /* not saved (storage full): keep the session, the toast says export a backup */
   Store.setOne('session', null); unwake();
   nav('log', {}, {replace: true});
   toast(`Saved: ${w.title}`);
